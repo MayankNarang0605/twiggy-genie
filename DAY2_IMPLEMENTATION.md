@@ -126,6 +126,7 @@ npx @modelcontextprotocol/inspector
 
 ---
 
-## 7. Known Limitations
-- Browser-UI **MCP Inspector** interactive session was **not** run manually in this headless environment; protocol compliance was verified via real JSON-RPC Streamable HTTP calls (`initialize`, `tools/list`, `tools/call`) against `/mcp` in `tests/test_day2_mcp_server.py`.
-- No LLM agent orchestration, frontend UI, streaming chat, or background automatic simulator timer yet (scheduled for Days 3–4).
+## 7. Verification Status & Known Limitations
+- **Live TCP MCP Client Check (Verified):** Started real `uvicorn app.main:app` on `127.0.0.1:8011` (isolated temp SQLite DB) and connected via official **`mcp.client.streamable_http.streamablehttp_client` + `ClientSession`** (`protocolVersion: 2025-11-25`). Verified all **8 exact tools** appeared and executed end-to-end (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`).
+- **Browser-UI MCP Inspector:** Visual browser click-through with `npx @modelcontextprotocol/inspector` was not run interactively in this headless environment; follow Section 6 above to verify visually anytime.
+- **Scheduled next (Days 3–5):** Genie LLM agent orchestration, Next.js frontend UI with streaming chat & live cart, `evaluations/run_evals.py` on 25+ intents, and cloud deployment.

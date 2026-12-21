@@ -6,7 +6,7 @@
 Twiggy Genie is an AI-powered food ordering platform composed of three interconnected components sharing a single business-logic and guardrail layer:
 
 1. **Twiggy Commerce API** — FastAPI + PostgreSQL (with SQLite dev/test fallback) backend for authentication, profiles, restaurant search with deterministic ETA, menus, carts, guardrails, transactional order confirmation, and an order-status lifecycle simulator.
-2. **Twiggy MCP Server** *(Day 2)* — Remote **Streamable HTTP** MCP server at `/mcp` with per-user Bearer authentication and the 8 required tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
+2. **Twiggy MCP Server** — Remote **Streamable HTTP** MCP server at `/mcp` with per-user Bearer authentication and the 8 required tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
 3. **Genie Web App** *(Day 3)* — Next.js conversational ordering interface powered by the **exact same 8 MCP tools**, with streaming replies, visible tool-call traces, live cart panel, and order tracking.
 
 ### Documentation
@@ -36,13 +36,14 @@ See [DAY2_IMPLEMENTATION.md](./DAY2_IMPLEMENTATION.md) for the complete Day 2 en
 
 ---
 
-## Tech Stack (Day 1)
+## Tech Stack
 
 - **Runtime:** Python 3.12+
 - **API Framework:** FastAPI + Uvicorn + Pydantic v2 (`pydantic-settings`)
-- **Database / ORM:** PostgreSQL (`psycopg[binary]`) + SQLAlchemy 2.x + Alembic *(SQLite local dev/test fallback)*
-- **Security:** `bcrypt` + `PyJWT` (`HS256`) + SHA-256 token registry
-- **Testing:** `pytest` + `httpx` / `TestClient`
+- **MCP Server:** Official Python MCP SDK (`mcp 1.30.0`, Streamable HTTP at `/mcp`)
+- **Database / ORM:** PostgreSQL (`psycopg[binary]`, Neon 18.7) + SQLAlchemy 2.x + Alembic *(SQLite local dev/test fallback)*
+- **Security:** `bcrypt` + `PyJWT` (`HS256`) + SHA-256 token & confirmation-code hashing
+- **Testing:** `pytest` + `httpx` / `TestClient` + official `mcp.client.streamable_http`
 
 ---
 
@@ -98,7 +99,7 @@ Run from `E:\TWIGGY\backend`:
 
 ---
 
-## Day 1 API Endpoints
+## API Endpoints (Day 1 + Day 2)
 
 | Method | Endpoint | Auth | Purpose |
 | :--- | :--- | :---: | :--- |
@@ -112,6 +113,21 @@ Run from `E:\TWIGGY\backend`:
 | `PUT` | `/api/profile` | Bearer | Update current user's profile |
 | `PATCH` | `/api/profile` | Bearer | Partial update of current user's profile |
 | `POST` | `/api/eval/token` | No | Official evaluation-token contract |
+| `GET` | `/api/restaurants` | Optional | Search & filter restaurants (city, cuisine, veg/jain, price, rating, ETA, open) |
+| `GET` | `/api/restaurants/{restaurant_id}` | Optional | Restaurant details + deterministic ETA + untrusted description flag |
+| `GET` | `/api/restaurants/{restaurant_id}/menu` | Optional | Menu dishes + dietary/allergen metadata + per-user safety flags |
+| `GET` | `/api/cart` | Bearer | View active cart with Decimal totals, ETA & warnings |
+| `POST` | `/api/cart/items` | Bearer | Add dish (enforces all guardrails + single-restaurant rule) |
+| `PATCH` | `/api/cart/items/{item_id}` | Bearer | Update quantity (re-runs guardrails, invalidates confirmations) |
+| `DELETE` | `/api/cart/items/{item_id}` | Bearer | Remove cart item |
+| `DELETE` | `/api/cart` | Bearer | Clear cart |
+| `POST` | `/api/orders/preview` | Bearer | Validate cart, compute Decimal total/ETA, generate `confirmation_id` |
+| `POST` | `/api/orders` | Bearer | Place order transactionally with `confirmation_id` (+ high-value ack > ₹2,000) |
+| `GET` | `/api/orders` | Bearer | List authenticated user's orders |
+| `GET` | `/api/orders/{order_id}` | Bearer | Track order by `id` or `order_number` (owner-only) |
+| `POST` | `/api/orders/{order_id}/cancel` | Bearer | Cancel eligible order (`PLACED` or `ACCEPTED`) |
+| `POST` | `/api/orders/{order_id}/advance` | Bearer | Deterministic order lifecycle simulator step |
+| `POST/GET/DELETE` | `/mcp` | Bearer | Remote **Streamable HTTP MCP server** (8 exact tools) |
 
 ### Evaluation Token Contract
 
@@ -140,11 +156,12 @@ Supported `diet` values: `veg`, `jain`, `eggetarian`, `nonveg`. Allergens are no
 ---
 
 ## Known Limitations & Environment Notes
-- **Live database:** Verified against **Neon PostgreSQL 18.7** (`backend/.env`, gitignored). `config.py` automatically normalizes `postgres://` / `postgresql://` URLs to `postgresql+psycopg://`.
+- **Live database:** Verified against **Neon PostgreSQL 18.7** (`backend/.env`, gitignored; revision `c2d9a1e4f801`). `config.py` automatically normalizes `postgres://` / `postgresql://` URLs to `postgresql+psycopg://`.
 - **Automated tests:** `pytest` enforces hard SQLite isolation (`backend/tests/conftest.py`) so running tests never modifies Neon.
 - **Verify Neon anytime:**
   ```powershell
   Set-Location E:\TWIGGY\backend
   .\.venv\Scripts\python.exe scripts/verify_postgres.py
   ```
-- Restaurant search, menus, carts, orders, guardrails, order simulator, MCP server (`/mcp`), Genie agent, frontend, and eval runner are scheduled for Days 2–5.
+- **Connect MCP Inspector** to `http://127.0.0.1:8000/mcp` (Transport: **Streamable HTTP**, Header: `Authorization: Bearer <token>`) using `npx @modelcontextprotocol/inspector`.
+- **Scheduled next (Days 3–5):** Genie conversational AI agent (calling the same 8 MCP tools), Next.js web UI with SSE streaming & live cart, `evaluations/run_evals.py` on 25+ intents, and public cloud deployment.
