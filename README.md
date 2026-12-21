@@ -28,11 +28,16 @@ Twiggy Genie is an AI-powered food ordering platform composed of three interconn
   - Order lifecycle simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) & safe cancellation
   - Remote **Streamable HTTP MCP server at `/mcp`** (`mcp 1.30.0`) with Bearer auth and exact **8 required tools**
 
-### Pending Milestones
-- [ ] **Day 3 (M4, G1):** Genie AI agent (same 8 MCP tools) + Next.js web UI
-- [ ] **Day 4–5 (M6, G3):** `evaluations/run_evals.py` on 25+ intents, cloud deployment, final submission
+- [x] **Day 3 — Genie AI Agent & Next.js Web App:**
+  - Provider-agnostic tool-calling agent (`backend/app/agent/`) connecting over **real official `mcp.client.streamable_http`** to `/mcp`
+  - Bounded tool-calling loop, hard code-level `CONFIRMATION_WAIT_REQUIRED` gate, SSE event streaming, sanitized tool traces, strict user-isolated conversations
+  - Next.js 15 + React 19 + TypeScript + Tailwind UI (`frontend/`) using **HttpOnly BFF cookie auth** (JWT never exposed to browser JS)
+  - Login, Register, Profile, 3-pane Genie Workspace with streaming chat, collapsible MCP tool trace, live Cart, Order Preview (+ `> ₹2,000` ack checkbox), and Order Tracking stepper
 
-See [DAY2_IMPLEMENTATION.md](./DAY2_IMPLEMENTATION.md) for the complete Day 2 endpoint table, MCP tool list, and MCP Inspector connection steps.
+### Pending Milestones
+- [ ] **Day 4–5 (M6, G3):** `evaluations/run_evals.py` on 25+ intents, cloud deployment (Neon + Backend/MCP + Vercel), final submission
+
+See [DAY2_IMPLEMENTATION.md](./DAY2_IMPLEMENTATION.md) for the Day 2 Commerce API / MCP Inspector guide and [DAY3_IMPLEMENTATION.md](./DAY3_IMPLEMENTATION.md) for the Genie Agent & Next.js frontend guide.
 
 ---
 

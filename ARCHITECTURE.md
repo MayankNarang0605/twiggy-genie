@@ -1,7 +1,7 @@
 # Architecture — Twiggy Genie
 
 > **India AI Open 2026 | Round 2: Build | AI Engineer Track**
-> Current state: **Day 2 Complete** (Commerce API, deterministic guardrails, Decimal pricing, transactional order confirmation, lifecycle simulator, and remote Streamable HTTP MCP Server at `/mcp`).
+> Current state: **Day 3 Complete** (Commerce API, `/mcp` Streamable HTTP Server, Genie AI Agent via official MCP client, and Next.js Web App with HttpOnly BFF auth).
 
 ---
 
@@ -118,8 +118,7 @@ Every call creates a **brand-new isolated user** and returns **only** `{"token":
 
 ---
 
-## 7. Planned Next Phases (Days 3–5)
+## 7. Planned Next Phases (Days 4–5)
 
-- **Day 3:** Genie conversational AI agent calling the **exact same 8 MCP tools**, multi-turn context, clarifying-question policy, SSE streaming + tool-call trace, and Next.js web interface (auth, profile, discovery, chat, live cart, preview/confirm, order tracking).
-- **Day 4:** Reproducible `evaluations/run_evals.py` running ≥ 25 of 40 supplied intents (task success, violations, avg tool calls, latency, cost) + G3 live order tracking SSE.
+- **Day 4:** Reproducible `evaluations/run_evals.py` running ≥ 25 of 40 supplied intents (task success, violations, avg tool calls, latency, cost) + G3 live order tracking SSE push.
 - **Day 5:** Cloud deployment (Neon + Backend/MCP + Vercel), incognito live verification, public MCP client verification, final `README.md` with AI usage log & honest eval metrics, submission before **Dec 26, 2026, 11:59 PM IST**.

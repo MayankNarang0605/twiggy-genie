@@ -50,6 +50,33 @@ class Settings(BaseSettings):
     # MCP (Day 2)
     mcp_server_path: str = "/mcp"
     mcp_public_url: str = "http://localhost:8000/mcp"
+    mcp_internal_url: str = "http://127.0.0.1:8000/mcp"
+
+    # LLM & Genie Agent (Day 3)
+    llm_provider: str = "gemini"  # gemini | groq | openrouter | openai
+    llm_model: str = "gemini-2.5-flash"
+    llm_api_key: str = ""
+    llm_base_url: str = ""
+    llm_timeout_seconds: float = 45.0
+    llm_input_cost_per_1m_usd: float = 0.15
+    llm_output_cost_per_1m_usd: float = 0.60
+    agent_max_tool_iterations: int = 8
+    agent_max_history_messages: int = 20
+
+    @property
+    def resolved_llm_base_url(self) -> str:
+        if self.llm_base_url.strip():
+            return self.llm_base_url.strip().rstrip("/")
+        provider_defaults = {
+            "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
+            "groq": "https://api.groq.com/openai/v1",
+            "openrouter": "https://openrouter.ai/api/v1",
+            "openai": "https://api.openai.com/v1",
+        }
+        return provider_defaults.get(
+            self.llm_provider.strip().lower(),
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+        )
 
     @field_validator("database_url")
     @classmethod

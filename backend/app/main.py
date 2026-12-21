@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.api.agent import router as agent_router
 from app.api.auth import router as auth_router
 from app.api.cart import router as cart_router
 from app.api.health import router as health_router
@@ -47,8 +48,8 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title=settings.app_name,
-        version="0.2.0",
-        description="Twiggy Genie Commerce API & Remote MCP Server — India AI Open 2026 (Build Round)",
+        version="0.3.0",
+        description="Twiggy Genie Commerce API, Remote MCP Server & Genie Agent — India AI Open 2026",
         lifespan=lifespan,
     )
 
@@ -64,6 +65,7 @@ def create_app() -> FastAPI:
     app.include_router(restaurants_router)
     app.include_router(cart_router)
     app.include_router(orders_router)
+    app.include_router(agent_router)
 
     # Dispatch exact /mcp cleanly; add CORS AFTER so CORSMiddleware is outermost
     app.add_middleware(_ExactMCPDispatchMiddleware, mcp_app=mcp_app, mcp_path=settings.mcp_server_path)

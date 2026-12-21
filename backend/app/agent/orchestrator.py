@@ -1,0 +1,363 @@
+from __future__ import annotations
+
+import json
+import time
+from typing import Any, AsyncIterator, Dict, List, Optional
+
+from sqlalchemy.orm import Session
+
+from app.agent.conversation import (
+    append_message,
+    build_bounded_llm_history,
+    update_conversation_context,
+)
+from app.agent.llm_provider import (
+    LLMProvider,
+    LLMProviderError,
+    OpenAICompatibleLLMProvider,
+)
+from app.agent.mcp_client import MCPClientError, TwiggyMCPClient
+from app.agent.prompts import build_genie_system_prompt
+from app.core.config import get_settings
+from app.models.conversation import Conversation
+from app.models.user import User
+
+TOOL_START_MESSAGES: Dict[str, str] = {
+    "search_restaurants": "Searching nearby restaurants…",
+    "get_menu": "Checking restaurant menu & safety tags…",
+    "add_to_cart": "Adding item to your cart…",
+    "view_cart": "Checking your live cart…",
+    "preview_order": "Preparing order preview & confirmation…",
+    "place_order": "Placing your confirmed order…",
+    "track_order": "Fetching live order status…",
+    "cancel_order": "Cancelling your order…",
+}
+
+
+def format_sse(event: Dict[str, Any]) -> str:
+    return f"data: {json.dumps(event, default=str)}\n\n"
+
+
+def _looks_like_clarification(text: str, tool_calls_made: List[Dict[str, Any]]) -> bool:
+    stripped = (text or "").strip()
+    return (
+        bool(stripped)
+        and "?" in stripped
+        and len(tool_calls_made) == 0
+        and len(stripped) < 420
+    )
+
+
+def _chunk_text(text: str, chunk_size: int = 28) -> List[str]:
+    if not text:
+        return []
+    return [text[i : i + chunk_size] for i in range(0, len(text), chunk_size)]
+
+
+def _sanitize_tool_args(args: Dict[str, Any]) -> Dict[str, Any]:
+    """Strip any accidental sensitive keys before sending tool traces to frontend."""
+    blocked = {"authorization", "token", "bearer", "password", "secret"}
+    return {k: v for k, v in (args or {}).items() if k.lower() not in blocked}
+
+
+async def run_genie_turn_stream(
+    *,
+    db: Session,
+    user: User,
+    conversation: Conversation,
+    user_message: str,
+    bearer_token: str,
+    high_value_acknowledged: bool = False,
+    llm_provider: Optional[LLMProvider] = None,
+    mcp_client: Optional[TwiggyMCPClient] = None,
+) -> AsyncIterator[str]:
+    """Execute one Genie conversational turn over real /mcp Streamable HTTP and stream SSE."""
+    settings = get_settings()
+    provider = llm_provider or OpenAICompatibleLLMProvider()
+    client = mcp_client or TwiggyMCPClient(bearer_token=bearer_token)
+
+    started = time.perf_counter()
+    total_tokens_in = 0
+    total_tokens_out = 0
+    total_cost_usd = 0.0
+    tool_trace: List[Dict[str, Any]] = []
+    seen_calls: set[str] = set()
+    preview_called_this_turn = False
+    latest_pending_preview: Optional[Dict[str, Any]] = (
+        dict((conversation.context_json or {}).get("pending_preview") or {}) or None
+    )
+    earlier_turn_confirmation_id: Optional[str] = (
+        str(latest_pending_preview["confirmation_id"])
+        if latest_pending_preview and latest_pending_preview.get("confirmation_id")
+        else None
+    )
+    final_text = ""
+
+    yield format_sse(
+        {
+            "type": "message_start",
+            "conversation_id": conversation.id,
+        }
+    )
+
+    # Persist user message immediately so history stays consistent even if provider errors
+    append_message(db, conversation, role="user", content=user_message.strip())
+    update_conversation_context(db, conversation, updates={}, auto_title=user_message)
+    db.commit()
+    db.refresh(conversation)
+
+    llm_messages: List[Dict[str, Any]] = [
+        {
+            "role": "system",
+            "content": build_genie_system_prompt(user, pending_preview=latest_pending_preview),
+        }
+    ]
+    llm_messages.extend(
+        build_bounded_llm_history(
+            conversation, max_messages=settings.agent_max_history_messages
+        )
+    )
+
+    try:
+        async with client.open_session() as mcp_session:
+            listed = await mcp_session.list_tools()
+            tools = TwiggyMCPClient.to_openai_tools(list(listed.tools))
+
+            max_iters = max(1, settings.agent_max_tool_iterations)
+            for _step in range(max_iters):
+                try:
+                    llm_resp = await provider.generate(messages=llm_messages, tools=tools)
+                except LLMProviderError as exc:
+                    yield format_sse(
+                        {"type": "error", "code": exc.code, "message": exc.message}
+                    )
+                    final_text = f"Sorry, I couldn't complete that right now: {exc.message}"
+                    break
+
+                total_tokens_in += llm_resp.tokens_in
+                total_tokens_out += llm_resp.tokens_out
+                total_cost_usd += llm_resp.cost_usd
+
+                if not llm_resp.tool_calls:
+                    final_text = llm_resp.content or "How else can I help with your order?"
+                    break
+
+                # Append assistant tool-call message
+                llm_messages.append(
+                    {
+                        "role": "assistant",
+                        "content": llm_resp.content or "",
+                        "tool_calls": [
+                            {
+                                "id": tc.id,
+                                "type": "function",
+                                "function": {
+                                    "name": tc.name,
+                                    "arguments": json.dumps(tc.arguments),
+                                },
+                            }
+                            for tc in llm_resp.tool_calls
+                        ],
+                    }
+                )
+
+                for tc in llm_resp.tool_calls:
+                    args = dict(tc.arguments or {})
+                    dedup_key = f"{tc.name}:{json.dumps(args, sort_keys=True)}"
+                    if dedup_key in seen_calls:
+                        dup_result = {
+                            "ok": False,
+                            "code": "DUPLICATE_TOOL_CALL_SKIPPED",
+                            "error": "Skipped duplicate identical tool call within the same turn.",
+                        }
+                        llm_messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": tc.id,
+                                "name": tc.name,
+                                "content": json.dumps(dup_result),
+                            }
+                        )
+                        continue
+                    seen_calls.add(dedup_key)
+
+                    # Hard code-level confirmation security BEFORE calling MCP place_order
+                    if tc.name == "place_order":
+                        if preview_called_this_turn or not earlier_turn_confirmation_id:
+                            blocked = {
+                                "ok": False,
+                                "code": "CONFIRMATION_WAIT_REQUIRED",
+                                "error": (
+                                    "Cannot place an order without an active preview from an earlier "
+                                    "turn and explicit user confirmation. Show the preview and ask first."
+                                ),
+                            }
+                            tool_trace.append(
+                                {
+                                    "tool": tc.name,
+                                    "arguments": _sanitize_tool_args(args),
+                                    "ok": False,
+                                    "code": blocked["code"],
+                                    "duration_ms": 0,
+                                    "summary": blocked["error"],
+                                }
+                            )
+                            yield format_sse(
+                                {
+                                    "type": "tool_result",
+                                    "tool": tc.name,
+                                    "ok": False,
+                                    "code": blocked["code"],
+                                    "duration_ms": 0,
+                                    "summary": blocked["error"],
+                                }
+                            )
+                            llm_messages.append(
+                                {
+                                    "role": "tool",
+                                    "tool_call_id": tc.id,
+                                    "name": tc.name,
+                                    "content": json.dumps(blocked),
+                                }
+                            )
+                            continue
+                        # Always honor explicit UI checkbox/button acknowledgement for > ₹2,000
+                        if high_value_acknowledged:
+                            args["high_value_acknowledged"] = True
+
+                    yield format_sse(
+                        {
+                            "type": "tool_start",
+                            "tool": tc.name,
+                            "arguments": _sanitize_tool_args(args),
+                            "message": TOOL_START_MESSAGES.get(tc.name, f"Running {tc.name}…"),
+                        }
+                    )
+
+                    t0 = time.perf_counter()
+                    tool_result = await TwiggyMCPClient.execute_tool(
+                        mcp_session, name=tc.name, arguments=args
+                    )
+                    dur_ms = int((time.perf_counter() - t0) * 1000)
+                    ok = bool(tool_result.get("ok", False))
+                    code = tool_result.get("code")
+                    summary = (
+                        f"Succeeded ({dur_ms} ms)"
+                        if ok
+                        else str(tool_result.get("error") or f"Blocked ({code})")
+                    )
+
+                    entry = {
+                        "tool": tc.name,
+                        "arguments": _sanitize_tool_args(args),
+                        "ok": ok,
+                        "code": code,
+                        "duration_ms": dur_ms,
+                        "summary": summary,
+                    }
+                    tool_trace.append(entry)
+
+                    yield format_sse(
+                        {
+                            "type": "tool_result",
+                            "tool": tc.name,
+                            "ok": ok,
+                            "code": code,
+                            "duration_ms": dur_ms,
+                            "summary": summary,
+                        }
+                    )
+
+                    # Emit domain state SSE events so the live cart / preview / order panels stay synced
+                    if ok and tc.name in ("add_to_cart", "view_cart"):
+                        yield format_sse({"type": "cart_update", "cart": tool_result})
+                        if tc.name == "add_to_cart":
+                            # Any cart mutation invalidates earlier preview confirmation
+                            latest_pending_preview = None
+                            earlier_turn_confirmation_id = None
+                            update_conversation_context(
+                                db, conversation, updates={"pending_preview": None}
+                            )
+                            db.commit()
+                    elif ok and tc.name == "preview_order":
+                        preview_called_this_turn = True
+                        latest_pending_preview = {
+                            "confirmation_id": tool_result.get("confirmation_id"),
+                            "total_amount": tool_result.get("total_amount"),
+                            "requires_high_value_ack": tool_result.get("requires_high_value_ack", False),
+                            "expires_at": tool_result.get("expires_at"),
+                            "preview": tool_result,
+                        }
+                        update_conversation_context(
+                            db, conversation, updates={"pending_preview": latest_pending_preview}
+                        )
+                        db.commit()
+                        yield format_sse({"type": "order_preview", "preview": tool_result})
+                    elif ok and tc.name == "place_order":
+                        latest_pending_preview = None
+                        earlier_turn_confirmation_id = None
+                        update_conversation_context(
+                            db,
+                            conversation,
+                            updates={
+                                "pending_preview": None,
+                                "last_order_number": tool_result.get("order_number"),
+                            },
+                        )
+                        db.commit()
+                        yield format_sse({"type": "order_placed", "order": tool_result})
+                        yield format_sse({"type": "cart_update", "cart": {"items": [], "item_count": 0, "subtotal": "0.00", "delivery_fee": "0.00", "taxes": "0.00", "total_amount": "0.00"}})
+
+                    llm_messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": tc.id,
+                            "name": tc.name,
+                            "content": json.dumps(tool_result, default=str),
+                        }
+                    )
+            else:
+                if not final_text:
+                    final_text = (
+                        "I reached the maximum number of steps for this turn. "
+                        "Please review your cart or clarify what you'd like to do next."
+                    )
+    except MCPClientError as exc:
+        yield format_sse({"type": "error", "code": exc.code, "message": exc.message})
+        final_text = f"Sorry, I couldn't reach Twiggy's ordering tools right now ({exc.code})."
+
+    # Stream assistant response cleanly in chunks
+    if _looks_like_clarification(final_text, tool_trace):
+        yield format_sse({"type": "clarification", "content": final_text})
+
+    for chunk in _chunk_text(final_text):
+        yield format_sse({"type": "assistant_delta", "delta": chunk})
+
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    saved = append_message(
+        db,
+        conversation,
+        role="assistant",
+        content=final_text,
+        tool_calls_json=tool_trace or None,
+        latency_ms=latency_ms,
+        tokens_in=total_tokens_in or None,
+        tokens_out=total_tokens_out or None,
+        cost_usd=round(total_cost_usd, 6) if total_cost_usd else None,
+    )
+    db.commit()
+
+    yield format_sse(
+        {
+            "type": "message_complete",
+            "message_id": saved.id,
+            "conversation_id": conversation.id,
+            "content": final_text,
+            "tool_calls": tool_trace,
+            "latency_ms": latency_ms,
+            "tokens_in": total_tokens_in,
+            "tokens_out": total_tokens_out,
+            "cost_usd": round(total_cost_usd, 6),
+            "pending_preview": latest_pending_preview.get("preview") if latest_pending_preview else None,
+        }
+    )
