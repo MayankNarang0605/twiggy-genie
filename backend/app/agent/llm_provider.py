@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Protocol
@@ -21,6 +22,7 @@ class ToolCallRequest:
     id: str
     name: str
     arguments: Dict[str, Any]
+    extra_content: Optional[Dict[str, Any]] = None
 
 
 @dataclass
@@ -92,13 +94,33 @@ class OpenAICompatibleLLMProvider:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
 
-        try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-                resp = await client.post(url, headers=headers, json=payload)
-        except httpx.TimeoutException as exc:
-            raise LLMProviderError("LLM provider request timed out.", code="LLM_TIMEOUT") from exc
-        except httpx.HTTPError as exc:
-            raise LLMProviderError(f"LLM provider connection error: {exc}", code="LLM_UNAVAILABLE") from exc
+        resp: Optional[httpx.Response] = None
+        last_exc: Optional[Exception] = None
+        retry_statuses = {429, 502, 503, 504}
+        async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+            for attempt in range(3):
+                try:
+                    resp = await client.post(url, headers=headers, json=payload)
+                except httpx.TimeoutException as exc:
+                    last_exc = exc
+                    if attempt < 2:
+                        await asyncio.sleep(1.0 * (attempt + 1))
+                        continue
+                    raise LLMProviderError("LLM provider request timed out.", code="LLM_TIMEOUT") from exc
+                except httpx.HTTPError as exc:
+                    last_exc = exc
+                    if attempt < 2:
+                        await asyncio.sleep(1.0 * (attempt + 1))
+                        continue
+                    raise LLMProviderError(f"LLM provider connection error: {exc}", code="LLM_UNAVAILABLE") from exc
+
+                if resp.status_code in retry_statuses and attempt < 2:
+                    await asyncio.sleep(1.5 * (attempt + 1))
+                    continue
+                break
+
+        if resp is None:
+            raise LLMProviderError(f"LLM provider unavailable: {last_exc}", code="LLM_UNAVAILABLE")
 
         if resp.status_code == 429:
             raise LLMProviderError("LLM provider rate limit exceeded. Please retry shortly.", code="LLM_RATE_LIMITED")
@@ -136,6 +158,7 @@ class OpenAICompatibleLLMProvider:
                     id=str(tc.get("id") or f"call_{idx}"),
                     name=name.strip(),
                     arguments=args,
+                    extra_content=tc.get("extra_content") if isinstance(tc.get("extra_content"), dict) else None,
                 )
             )
 

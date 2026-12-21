@@ -439,7 +439,7 @@ async def run_evaluations(*, mode: str, limit: int) -> Dict[str, Any]:
     all_intents: List[Dict[str, Any]] = json.loads(intents_path.read_text(encoding="utf-8"))
     selected = all_intents[: max(1, min(limit, len(all_intents)))]
 
-    with tempfile.TemporaryDirectory(prefix="twiggy_eval_") as tmp_dir:
+    with tempfile.TemporaryDirectory(prefix="twiggy_eval_", ignore_cleanup_errors=True) as tmp_dir:
         db_file = Path(tmp_dir) / "eval.db"
         db_url = f"sqlite:///{db_file.as_posix()}"
         engine = create_engine(db_url, connect_args={"check_same_thread": False})
@@ -594,10 +594,11 @@ async def run_evaluations(*, mode: str, limit: int) -> Dict[str, Any]:
         "results": [r.__dict__ for r in results],
     }
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    (REPORTS_DIR / "evaluation_report.json").write_text(
+    stem = "live_evaluation_report" if mode == "live" else "evaluation_report"
+    (REPORTS_DIR / f"{stem}.json").write_text(
         json.dumps(report, indent=2), encoding="utf-8"
     )
-    _write_markdown_report(report, REPORTS_DIR / "evaluation_report.md")
+    _write_markdown_report(report, REPORTS_DIR / f"{stem}.md")
     return report
 
 

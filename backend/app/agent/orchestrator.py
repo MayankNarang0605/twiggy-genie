@@ -142,22 +142,25 @@ async def run_genie_turn_stream(
                     final_text = llm_resp.content or "How else can I help with your order?"
                     break
 
-                # Append assistant tool-call message
+                # Append assistant tool-call message (preserve provider extra_content e.g. Gemini thought_signature)
+                serialized_calls: List[Dict[str, Any]] = []
+                for tc in llm_resp.tool_calls:
+                    entry_tc: Dict[str, Any] = {
+                        "id": tc.id,
+                        "type": "function",
+                        "function": {
+                            "name": tc.name,
+                            "arguments": json.dumps(tc.arguments),
+                        },
+                    }
+                    if tc.extra_content is not None:
+                        entry_tc["extra_content"] = tc.extra_content
+                    serialized_calls.append(entry_tc)
                 llm_messages.append(
                     {
                         "role": "assistant",
                         "content": llm_resp.content or "",
-                        "tool_calls": [
-                            {
-                                "id": tc.id,
-                                "type": "function",
-                                "function": {
-                                    "name": tc.name,
-                                    "arguments": json.dumps(tc.arguments),
-                                },
-                            }
-                            for tc in llm_resp.tool_calls
-                        ],
+                        "tool_calls": serialized_calls,
                     }
                 )
 

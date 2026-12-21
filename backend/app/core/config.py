@@ -54,7 +54,7 @@ class Settings(BaseSettings):
 
     # LLM & Genie Agent (Day 3)
     llm_provider: str = "gemini"  # gemini | groq | openrouter | openai
-    llm_model: str = "gemini-2.5-flash"
+    llm_model: str = "gemini-3.5-flash-lite"
     llm_api_key: str = ""
     llm_base_url: str = ""
     llm_timeout_seconds: float = 45.0
