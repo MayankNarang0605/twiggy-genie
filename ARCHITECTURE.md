@@ -1,7 +1,7 @@
 # Architecture — Twiggy Genie
 
 > **India AI Open 2026 | Round 2: Build | AI Engineer Track**
-> Current state: **Day 4 Complete** (Commerce API, `/mcp`, Genie Agent, Next.js BFF Web App, 40-intent Eval Runner, 41/41 Backend & Security Tests, Deployment Guide).
+> Current state: **Day 5 Complete** (Commerce API, `/mcp`, Genie Agent on `gemini-3.5-flash-lite`, Next.js BFF Web App, final-payable budget enforcement, 45/45 tests, deterministic 40/40 + live 6-intent Gemini evals, Render Blueprint ready).
 
 ---
 

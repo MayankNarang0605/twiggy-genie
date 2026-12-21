@@ -412,7 +412,12 @@ def _write_markdown_report(report: Dict[str, Any], out_path: Path) -> None:
     out_path.write_text("\n".join(lines), encoding="utf-8")
 
 
-async def run_evaluations(*, mode: str, limit: int) -> Dict[str, Any]:
+async def run_evaluations(
+    *,
+    mode: str,
+    limit: int,
+    delay_seconds: float = 0.0,
+) -> Dict[str, Any]:
     settings = get_settings()
     if mode == "live" and not (settings.llm_api_key and settings.llm_api_key.strip()):
         report = {
@@ -500,7 +505,9 @@ async def run_evaluations(*, mode: str, limit: int) -> Dict[str, Any]:
                 if not ready:
                     raise RuntimeError("Isolated eval server failed to start.")
 
-                for intent in selected:
+                for idx, intent in enumerate(selected):
+                    if idx > 0 and delay_seconds > 0:
+                        await asyncio.sleep(delay_seconds)
                     profile = intent["profile"]
                     tok_resp = await http.post(
                         f"{base_url}/api/eval/token",
@@ -616,9 +623,21 @@ def main() -> int:
         default=40,
         help="Number of intents from intents.json to run (default: all 40)",
     )
+    parser.add_argument(
+        "--delay-seconds",
+        type=float,
+        default=0.0,
+        help="Optional spacing between evaluation cases (helps avoid free-tier RPM 429s)",
+    )
     args = parser.parse_args()
 
-    report = asyncio.run(run_evaluations(mode=args.mode, limit=args.limit))
+    report = asyncio.run(
+        run_evaluations(
+            mode=args.mode,
+            limit=args.limit,
+            delay_seconds=max(0.0, args.delay_seconds),
+        )
+    )
     print(f"Status: {report['status']} | Mode: {report['mode']}")
     cp = report["metrics"]["core_performance"]
     sf = report["metrics"]["safety"]

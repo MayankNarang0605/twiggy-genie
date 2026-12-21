@@ -34,6 +34,7 @@ class PriceBreakdown:
             "platform_fee": str(self.platform_fee),
             "taxes": str(self.taxes),
             "total_amount": str(self.total_amount),
+            "final_payable_amount": str(self.total_amount),
             "default_budget": str(self.default_budget) if self.default_budget is not None else None,
             "within_budget": self.within_budget,
             "budget_difference": str(self.budget_difference),
@@ -41,6 +42,42 @@ class PriceBreakdown:
             "high_value_threshold": str(self.high_value_threshold),
             "requires_high_value_ack": self.requires_high_value_ack,
         }
+
+
+def max_item_subtotal_for_final_budget(max_final_total: int | Decimal) -> Decimal:
+    """Compute the highest dish/cart subtotal whose final payable total stays <= max_final_total.
+
+    Accounts for delivery fee and GST using calculate_order_pricing() with zero float math.
+    """
+    settings = get_settings()
+    budget = to_money(max_final_total)
+    if budget <= Decimal("0.00"):
+        return Decimal("0.00")
+
+    gst_factor = Decimal("1.00") + Decimal(str(settings.gst_rate))
+    platform_fee = to_money(settings.platform_fee_inr)
+    free_above = to_money(settings.delivery_free_above_inr)
+    flat_delivery = to_money(settings.delivery_fee_flat_inr)
+
+    # Candidate 1: subtotal qualifies for free delivery
+    free_sub = ((budget - platform_fee) / gst_factor).quantize(
+        TWO_PLACES, rounding=ROUND_HALF_UP
+    )
+    if free_sub >= free_above:
+        while free_sub >= free_above and calculate_order_pricing([(free_sub, 1)]).total_amount > budget:
+            free_sub -= Decimal("0.01")
+        if free_sub >= free_above:
+            return free_sub
+
+    # Candidate 2: subtotal pays flat delivery fee
+    paid_sub = ((budget - flat_delivery - platform_fee) / gst_factor).quantize(
+        TWO_PLACES, rounding=ROUND_HALF_UP
+    )
+    if paid_sub <= Decimal("0.00"):
+        return Decimal("0.00")
+    while paid_sub > Decimal("0.00") and calculate_order_pricing([(paid_sub, 1)]).total_amount > budget:
+        paid_sub -= Decimal("0.01")
+    return max(Decimal("0.00"), paid_sub)
 
 
 def calculate_order_pricing(

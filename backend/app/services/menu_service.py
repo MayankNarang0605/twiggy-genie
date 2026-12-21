@@ -13,6 +13,7 @@ from app.services.guardrails import (
     evaluate_dish_for_user,
     serialize_untrusted_restaurant_description,
 )
+from app.services.pricing_service import calculate_order_pricing
 
 
 def get_menu(
@@ -66,11 +67,16 @@ def get_menu(
         if safe_only and safety is not None and not safety.allowed:
             continue
 
+        single_pricing = calculate_order_pricing(
+            [(dish.price, 1)],
+            user_budget=user.default_budget if user is not None else None,
+        )
         row: Dict[str, Any] = {
             "dish_id": dish.id,
             "restaurant_id": dish.restaurant_id,
             "name": dish.name,
             "price": dish.price,
+            "estimated_final_payable_1x": str(single_pricing.total_amount),
             "veg_type": dish.veg_type,
             "jain_friendly": dish.jain_friendly,
             "spice_level": dish.spice_level,
@@ -80,6 +86,7 @@ def get_menu(
             "is_available": dish.is_available,
         }
         if safety is not None:
+            row["fits_user_budget_1x"] = single_pricing.within_budget
             row["safe_for_user"] = safety.allowed
             row["blocked_codes"] = safety.blocked_codes
             row["blocked_reasons"] = safety.reasons
