@@ -26,6 +26,7 @@ def get_menu(
     min_spice: Optional[int] = None,
     max_spice: Optional[int] = None,
     max_price: Optional[int] = None,
+    max_eta_minutes: Optional[int] = None,
     available_only: bool = False,
     safe_only: bool = False,
     query: Optional[str] = None,
@@ -67,6 +68,23 @@ def get_menu(
         if safe_only and safety is not None and not safety.allowed:
             continue
 
+        dish_eta = calculate_eta(
+            prep_minutes=dish.prep_minutes,
+            restaurant_lat=restaurant.lat,
+            restaurant_lng=restaurant.lng,
+            restaurant_city=restaurant.city,
+            user_lat=user.lat if user else None,
+            user_lng=user.lng if user else None,
+            user_city=user.city if user else None,
+        )
+        fits_max_eta = (
+            dish_eta.eta_minutes <= max_eta_minutes
+            if max_eta_minutes is not None
+            else True
+        )
+        if max_eta_minutes is not None and not fits_max_eta:
+            continue
+
         single_pricing = calculate_order_pricing(
             [(dish.price, 1)],
             user_budget=user.default_budget if user is not None else None,
@@ -82,6 +100,8 @@ def get_menu(
             "spice_level": dish.spice_level,
             "allergens": list(dish.allergens) if isinstance(dish.allergens, list) else None,
             "prep_minutes": dish.prep_minutes,
+            "eta_minutes": dish_eta.eta_minutes,
+            "fits_max_eta": fits_max_eta,
             "rating": dish.rating,
             "is_available": dish.is_available,
         }

@@ -19,9 +19,10 @@ from app.services.cart_service import (
     compute_cart_hash,
     get_or_create_cart,
     invalidate_pending_confirmations,
+    resolve_effective_max_eta,
 )
 from app.services.confirmation_service import create_confirmation, load_and_validate_confirmation
-from app.services.eta_service import calculate_eta
+from app.services.eta_service import calculate_eta, enforce_max_eta
 from app.services.guardrails import enforce_dish_for_user
 from app.services.pricing_service import calculate_order_pricing, to_money
 
@@ -77,9 +78,13 @@ def _serialize_order(order: Order, restaurant: Restaurant | None = None) -> Dict
 
 
 def _load_and_validate_cart_for_checkout(
-    db: Session, user: User
-) -> tuple[Cart, Restaurant, List[CartItem], Dict[str, Dish], str, int, Any]:
-    """Load cart and revalidate EVERY guardrail before preview or placement."""
+    db: Session,
+    user: User,
+    *,
+    max_eta_minutes: int | None = None,
+    relax_eta: bool = False,
+) -> tuple[Cart, Restaurant, List[CartItem], Dict[str, Dish], str, int, int | None, Any]:
+    """Load cart and revalidate EVERY guardrail (including ETA) before preview or placement."""
     cart = get_or_create_cart(db, user)
     items = list(
         db.scalars(
@@ -122,15 +127,34 @@ def _load_and_validate_cart_for_checkout(
         user_lng=user.lng,
         user_city=user.city,
     )
-    cart_hash = compute_cart_hash(restaurant.id, hash_lines)
-    return cart, restaurant, items, dishes_map, cart_hash, eta.eta_minutes, pricing
-
-
-def preview_order(db: Session, user: User) -> Dict[str, Any]:
-    """Revalidate cart, compute exact Decimal totals + ETA, generate CSPRNG confirmation_id."""
-    cart, restaurant, items, dishes_map, cart_hash, eta_minutes, pricing = (
-        _load_and_validate_cart_for_checkout(db, user)
+    effective_max_eta = resolve_effective_max_eta(
+        cart.max_eta_minutes, max_eta_minutes, relax_eta=relax_eta
     )
+    enforce_max_eta(
+        actual_eta_minutes=eta.eta_minutes,
+        max_eta_minutes=effective_max_eta,
+        subject="Order",
+    )
+    cart_hash = compute_cart_hash(restaurant.id, hash_lines)
+    return cart, restaurant, items, dishes_map, cart_hash, eta.eta_minutes, effective_max_eta, pricing
+
+
+def preview_order(
+    db: Session,
+    user: User,
+    *,
+    max_eta_minutes: int | None = None,
+    relax_eta: bool = False,
+) -> Dict[str, Any]:
+    """Revalidate cart (incl. ETA), compute exact Decimal totals + ETA, generate confirmation_id."""
+    cart, restaurant, items, dishes_map, cart_hash, eta_minutes, effective_max_eta, pricing = (
+        _load_and_validate_cart_for_checkout(
+            db, user, max_eta_minutes=max_eta_minutes, relax_eta=relax_eta
+        )
+    )
+
+    if cart.max_eta_minutes != effective_max_eta:
+        cart.max_eta_minutes = effective_max_eta
 
     preview_items = [
         {
@@ -148,6 +172,7 @@ def preview_order(db: Session, user: User) -> Dict[str, Any]:
         "restaurant_name": restaurant.name,
         "items": preview_items,
         "eta_minutes": eta_minutes,
+        "max_eta_minutes": effective_max_eta,
         "delivery_address": user.address_text or f"{user.city} City Center",
         **pricing.as_dict(),
     }
@@ -179,6 +204,7 @@ def preview_order(db: Session, user: User) -> Dict[str, Any]:
         "delivery_address": snapshot["delivery_address"],
         "items": preview_items,
         "eta_minutes": eta_minutes,
+        "max_eta_minutes": effective_max_eta,
         "cart_hash": cart_hash,
         **pricing.as_dict(),
     }
@@ -190,10 +216,11 @@ def place_order(
     *,
     confirmation_id: str,
     high_value_acknowledged: bool = False,
+    max_eta_minutes: int | None = None,
 ) -> Dict[str, Any]:
-    """Transactionally validate confirmation + guardrails and place an order."""
-    cart, restaurant, items, dishes_map, cart_hash, eta_minutes, pricing = (
-        _load_and_validate_cart_for_checkout(db, user)
+    """Transactionally validate confirmation + guardrails (incl. ETA) and place an order."""
+    cart, restaurant, items, dishes_map, cart_hash, eta_minutes, effective_max_eta, pricing = (
+        _load_and_validate_cart_for_checkout(db, user, max_eta_minutes=max_eta_minutes)
     )
 
     confirmation = load_and_validate_confirmation(
@@ -205,6 +232,16 @@ def place_order(
         expected_cart_version=cart.version,
         high_value_acknowledged=high_value_acknowledged,
     )
+
+    # Re-enforce any ETA bound recorded inside the server-side confirmation snapshot too
+    conf_max_eta = (confirmation.snapshot_json or {}).get("max_eta_minutes")
+    if isinstance(conf_max_eta, int):
+        strict_eta = resolve_effective_max_eta(effective_max_eta, conf_max_eta)
+        enforce_max_eta(
+            actual_eta_minutes=eta_minutes,
+            max_eta_minutes=strict_eta,
+            subject="Order",
+        )
 
     now = utcnow()
     if confirmation.requires_high_value_ack:
@@ -265,6 +302,7 @@ def place_order(
     for ci in items:
         db.delete(ci)
     cart.restaurant_id = None
+    cart.max_eta_minutes = None
     cart.version += 1
     invalidate_pending_confirmations(db, user.id)
 

@@ -1,6 +1,6 @@
 # Twiggy Genie — Evaluation Report
 
-- **Executed at (UTC):** `2026-12-21T18:29:50.313673+00:00`
+- **Executed at (UTC):** `2026-12-21T20:15:50.149436+00:00`
 - **Mode:** `deterministic`
 - **Status:** `completed`
 - **Environment:** Isolated temporary SQLite DB + live local Uvicorn `/mcp` server
@@ -15,9 +15,9 @@
 | Failed | 0 |
 | Task success rate | 100.0% |
 | Avg tool calls / task | 3.48 |
-| Avg latency (ms) | 1304.4 |
-| Median latency (ms) | 1325.0 |
-| P95 latency (ms) | 1741.06 |
+| Avg latency (ms) | 1184.37 |
+| Median latency (ms) | 1201.12 |
+| P95 latency (ms) | 1562.32 |
 
 ## Safety Results
 

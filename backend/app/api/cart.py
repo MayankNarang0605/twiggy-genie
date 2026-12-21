@@ -39,6 +39,8 @@ def add_cart_item(
         current_user,
         dish_id=payload.dish_id,
         quantity=payload.quantity,
+        max_eta_minutes=payload.max_eta_minutes,
+        relax_eta=payload.relax_eta,
     )
 
 

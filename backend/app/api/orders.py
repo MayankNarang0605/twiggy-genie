@@ -8,7 +8,12 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.user import User
-from app.schemas.commerce import AdvanceOrderRequest, CancelOrderRequest, PlaceOrderRequest
+from app.schemas.commerce import (
+    AdvanceOrderRequest,
+    CancelOrderRequest,
+    PlaceOrderRequest,
+    PreviewOrderRequest,
+)
 from app.services.order_service import (
     cancel_order,
     list_orders,
@@ -23,10 +28,16 @@ router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 @router.post("/preview")
 def preview_user_order(
+    payload: PreviewOrderRequest | None = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    return preview_order(db, current_user)
+    return preview_order(
+        db,
+        current_user,
+        max_eta_minutes=payload.max_eta_minutes if payload else None,
+        relax_eta=payload.relax_eta if payload else False,
+    )
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -40,6 +51,7 @@ def create_order(
         current_user,
         confirmation_id=payload.confirmation_id,
         high_value_acknowledged=payload.high_value_acknowledged,
+        max_eta_minutes=payload.max_eta_minutes,
     )
 
 

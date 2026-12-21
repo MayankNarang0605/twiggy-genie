@@ -12,7 +12,7 @@ from app.core.security import utcnow
 from app.models.catalog import Dish, Restaurant
 from app.models.commerce import Cart, CartItem, OrderConfirmation
 from app.models.user import User
-from app.services.eta_service import calculate_eta
+from app.services.eta_service import calculate_eta, enforce_max_eta
 from app.services.guardrails import enforce_dish_for_user
 from app.services.pricing_service import calculate_order_pricing, to_money
 
@@ -82,6 +82,7 @@ def serialize_cart(db: Session, user: User, cart: Optional[Cart] = None) -> Dict
             "restaurant": None,
             "items": [],
             "item_count": 0,
+            "max_eta_minutes": active_cart.max_eta_minutes,
             "eta_minutes": None,
             "eta_methodology": None,
             "cart_hash": compute_cart_hash(None, []),
@@ -159,6 +160,10 @@ def serialize_cart(db: Session, user: User, cart: Optional[Cart] = None) -> Dict
         )
         eta_minutes = eta.eta_minutes
         eta_methodology = eta.methodology
+        if active_cart.max_eta_minutes is not None and eta_minutes > active_cart.max_eta_minutes:
+            warnings.append(
+                f"Estimated ETA (~{eta_minutes}m) exceeds your requested limit of {active_cart.max_eta_minutes}m."
+            )
         rest_summary = {
             "restaurant_id": restaurant.id,
             "name": restaurant.name,
@@ -174,6 +179,7 @@ def serialize_cart(db: Session, user: User, cart: Optional[Cart] = None) -> Dict
         "restaurant": rest_summary,
         "items": serialized_items,
         "item_count": total_qty,
+        "max_eta_minutes": active_cart.max_eta_minutes,
         "eta_minutes": eta_minutes,
         "eta_methodology": eta_methodology,
         "cart_hash": compute_cart_hash(active_cart.restaurant_id, hash_lines),
@@ -182,12 +188,47 @@ def serialize_cart(db: Session, user: User, cart: Optional[Cart] = None) -> Dict
     }
 
 
+def resolve_effective_max_eta(
+    existing_max_eta: Optional[int],
+    requested_max_eta: Optional[int],
+    *,
+    relax_eta: bool = False,
+) -> Optional[int]:
+    """Never silently relax an active ETA limit unless relax_eta=True is explicit."""
+    if relax_eta:
+        return requested_max_eta
+    if existing_max_eta is not None and requested_max_eta is not None:
+        return min(existing_max_eta, requested_max_eta)
+    return requested_max_eta if requested_max_eta is not None else existing_max_eta
+
+
+def set_cart_max_eta(
+    db: Session,
+    user: User,
+    *,
+    max_eta_minutes: Optional[int],
+) -> Dict[str, Any]:
+    """Persist or explicitly clear/relax the user's cart ETA limit; invalidates old previews."""
+    if max_eta_minutes is not None and max_eta_minutes <= 0:
+        raise AppError("max_eta_minutes must be a positive integer.", code="INVALID_ETA_LIMIT")
+    cart = get_or_create_cart(db, user)
+    if cart.max_eta_minutes != max_eta_minutes:
+        cart.max_eta_minutes = max_eta_minutes
+        cart.version += 1
+        invalidate_pending_confirmations(db, user.id)
+        db.commit()
+        db.refresh(cart)
+    return serialize_cart(db, user, cart)
+
+
 def add_item_to_cart(
     db: Session,
     user: User,
     *,
     dish_id: str,
     quantity: int = 1,
+    max_eta_minutes: Optional[int] = None,
+    relax_eta: bool = False,
 ) -> Dict[str, Any]:
     qty = _validate_positive_quantity(quantity)
     dish = db.get(Dish, dish_id.strip())
@@ -201,6 +242,24 @@ def add_item_to_cart(
     enforce_dish_for_user(user=user, dish=dish, restaurant=restaurant)
 
     cart = get_or_create_cart(db, user)
+    effective_max_eta = resolve_effective_max_eta(
+        cart.max_eta_minutes, max_eta_minutes, relax_eta=relax_eta
+    )
+    dish_eta = calculate_eta(
+        prep_minutes=dish.prep_minutes,
+        restaurant_lat=restaurant.lat,
+        restaurant_lng=restaurant.lng,
+        restaurant_city=restaurant.city,
+        user_lat=user.lat,
+        user_lng=user.lng,
+        user_city=user.city,
+    )
+    enforce_max_eta(
+        actual_eta_minutes=dish_eta.eta_minutes,
+        max_eta_minutes=effective_max_eta,
+        subject=f"Dish '{dish.name}'",
+    )
+
     if cart.restaurant_id is not None and cart.restaurant_id != restaurant.id:
         existing_count = len(
             list(db.scalars(select(CartItem.id).where(CartItem.cart_id == cart.id)).all())
@@ -236,6 +295,7 @@ def add_item_to_cart(
             )
         )
 
+    cart.max_eta_minutes = effective_max_eta
     cart.version += 1
     invalidate_pending_confirmations(db, user.id)
     db.commit()
@@ -305,6 +365,7 @@ def clear_cart(db: Session, user: User) -> Dict[str, Any]:
     for item in items:
         db.delete(item)
     cart.restaurant_id = None
+    cart.max_eta_minutes = None
     cart.version += 1
     invalidate_pending_confirmations(db, user.id)
     db.commit()

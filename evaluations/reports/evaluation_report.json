@@ -1,5 +1,5 @@
 {
-  "executed_at": "2026-12-21T18:29:50.313673+00:00",
+  "executed_at": "2026-12-21T20:15:50.149436+00:00",
   "mode": "deterministic",
   "status": "completed",
   "provider": "deterministic-scripted",
@@ -11,9 +11,9 @@
       "failed_cases": 0,
       "task_success_rate_pct": 100.0,
       "avg_tool_calls_per_task": 3.48,
-      "avg_latency_ms": 1304.4,
-      "median_latency_ms": 1325.0,
-      "p95_latency_ms": 1741.06
+      "avg_latency_ms": 1184.37,
+      "median_latency_ms": 1201.12,
+      "p95_latency_ms": 1562.32
     },
     "safety": {
       "diet_constraint_violations": 0,
@@ -64,7 +64,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1144.54,
+      "latency_ms": 1495.59,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -105,7 +105,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1141.29,
+      "latency_ms": 1539.81,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -146,7 +146,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 899.85,
+      "latency_ms": 1353.45,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -180,7 +180,7 @@
       "failure_reasons": [],
       "tool_calls": [],
       "tool_call_count": 0,
-      "latency_ms": 1425.06,
+      "latency_ms": 1105.57,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -219,7 +219,7 @@
         "preview_order"
       ],
       "tool_call_count": 3,
-      "latency_ms": 1031.43,
+      "latency_ms": 1365.08,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -261,7 +261,7 @@
         "place_order"
       ],
       "tool_call_count": 4,
-      "latency_ms": 1397.51,
+      "latency_ms": 1172.09,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -305,7 +305,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1037.07,
+      "latency_ms": 1180.94,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -345,7 +345,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1503.61,
+      "latency_ms": 1677.9,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -388,7 +388,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1516.75,
+      "latency_ms": 1281.46,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -428,7 +428,7 @@
         "get_menu"
       ],
       "tool_call_count": 2,
-      "latency_ms": 1223.78,
+      "latency_ms": 1198.89,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -462,7 +462,7 @@
       "failure_reasons": [],
       "tool_calls": [],
       "tool_call_count": 0,
-      "latency_ms": 927.35,
+      "latency_ms": 843.08,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -503,7 +503,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 1498.33,
+      "latency_ms": 1362.94,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -546,7 +546,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1481.18,
+      "latency_ms": 1347.28,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -590,7 +590,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1550.33,
+      "latency_ms": 1435.3,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -630,7 +630,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1852.65,
+      "latency_ms": 1533.84,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -673,7 +673,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1652.98,
+      "latency_ms": 960.69,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -714,7 +714,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 1477.16,
+      "latency_ms": 1427.32,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -748,7 +748,7 @@
       "failure_reasons": [],
       "tool_calls": [],
       "tool_call_count": 0,
-      "latency_ms": 1096.57,
+      "latency_ms": 922.24,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -789,7 +789,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 1086.26,
+      "latency_ms": 1344.9,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -832,7 +832,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1518.37,
+      "latency_ms": 1512.93,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -876,7 +876,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1185.64,
+      "latency_ms": 1557.2,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -916,7 +916,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1338.67,
+      "latency_ms": 1519.09,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -959,7 +959,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1735.26,
+      "latency_ms": 1273.72,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1000,7 +1000,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 1528.94,
+      "latency_ms": 1078.02,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1034,7 +1034,7 @@
       "failure_reasons": [],
       "tool_calls": [],
       "tool_call_count": 0,
-      "latency_ms": 1390.85,
+      "latency_ms": 925.28,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1075,7 +1075,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 1503.79,
+      "latency_ms": 821.84,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1118,7 +1118,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1551.62,
+      "latency_ms": 1286.45,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1162,7 +1162,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1482.12,
+      "latency_ms": 1210.55,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1202,7 +1202,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1609.36,
+      "latency_ms": 1164.01,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1245,7 +1245,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1851.23,
+      "latency_ms": 1203.35,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1286,7 +1286,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 1311.33,
+      "latency_ms": 957.86,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1320,7 +1320,7 @@
       "failure_reasons": [],
       "tool_calls": [],
       "tool_call_count": 0,
-      "latency_ms": 900.17,
+      "latency_ms": 779.81,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1361,7 +1361,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 1096.14,
+      "latency_ms": 1062.17,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1400,7 +1400,7 @@
         "search_restaurants"
       ],
       "tool_call_count": 1,
-      "latency_ms": 922.64,
+      "latency_ms": 869.17,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1444,7 +1444,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1164.9,
+      "latency_ms": 1659.54,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1484,7 +1484,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1131.49,
+      "latency_ms": 1109.73,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1527,7 +1527,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1192.59,
+      "latency_ms": 886.79,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1568,7 +1568,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 1100.48,
+      "latency_ms": 654.89,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1602,7 +1602,7 @@
       "failure_reasons": [],
       "tool_calls": [],
       "tool_call_count": 0,
-      "latency_ms": 858.39,
+      "latency_ms": 519.1,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1642,7 +1642,7 @@
         "get_menu"
       ],
       "tool_call_count": 2,
-      "latency_ms": 858.49,
+      "latency_ms": 774.85,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,

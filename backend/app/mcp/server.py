@@ -123,13 +123,14 @@ def get_menu(
     min_spice: Optional[int] = None,
     max_spice: Optional[int] = None,
     max_price: Optional[int] = None,
+    max_eta_minutes: Optional[int] = None,
     available_only: bool = False,
     safe_only: bool = False,
     query: Optional[str] = None,
     limit: int = 50,
     offset: int = 0,
 ) -> Dict[str, Any]:
-    """Retrieve a restaurant's menu with dietary, Jain, allergen, spice, and safety metadata."""
+    """Retrieve a restaurant's menu with dietary, Jain, allergen, spice, per-dish ETA, and safety metadata."""
     return _with_authenticated_user(
         lambda db, user: menu_service.get_menu(
             db,
@@ -140,6 +141,7 @@ def get_menu(
             min_spice=min_spice,
             max_spice=max_spice,
             max_price=max_price,
+            max_eta_minutes=max_eta_minutes,
             available_only=available_only,
             safe_only=safe_only,
             query=query,
@@ -150,14 +152,19 @@ def get_menu(
 
 
 @mcp_server.tool()
-def add_to_cart(dish_id: str, quantity: int = 1) -> Dict[str, Any]:
-    """Add a dish to the authenticated user's cart after enforcing all backend guardrails."""
+def add_to_cart(
+    dish_id: str,
+    quantity: int = 1,
+    max_eta_minutes: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Add a dish to the authenticated user's cart after enforcing all backend guardrails (incl. ETA)."""
     return _with_authenticated_user(
         lambda db, user: cart_service.add_item_to_cart(
             db,
             user,
             dish_id=dish_id,
             quantity=quantity,
+            max_eta_minutes=max_eta_minutes,
         )
     )
 
@@ -169,19 +176,25 @@ def view_cart() -> Dict[str, Any]:
 
 
 @mcp_server.tool()
-def preview_order() -> Dict[str, Any]:
-    """Revalidate cart guardrails and generate a server-side, single-use confirmation_id."""
-    return _with_authenticated_user(lambda db, user: order_service.preview_order(db, user))
+def preview_order(max_eta_minutes: Optional[int] = None) -> Dict[str, Any]:
+    """Revalidate cart guardrails (incl. ETA) and generate a server-side, single-use confirmation_id."""
+    return _with_authenticated_user(
+        lambda db, user: order_service.preview_order(
+            db, user, max_eta_minutes=max_eta_minutes
+        )
+    )
 
 
 @mcp_server.tool()
 def place_order(
     confirmation_id: str,
     high_value_acknowledged: StrictBool = False,
+    max_eta_minutes: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Place an order ONLY with a valid, unexpired confirmation_id from preview_order.
 
     Orders exceeding ₹2,000 require explicit high_value_acknowledged=True.
+    Any active ETA limit is revalidated server-side.
     """
     return _with_authenticated_user(
         lambda db, user: order_service.place_order(
@@ -189,6 +202,7 @@ def place_order(
             user,
             confirmation_id=confirmation_id,
             high_value_acknowledged=high_value_acknowledged,
+            max_eta_minutes=max_eta_minutes,
         )
     )
 

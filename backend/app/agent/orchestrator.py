@@ -21,6 +21,8 @@ from app.agent.prompts import build_genie_system_prompt
 from app.core.config import get_settings
 from app.models.conversation import Conversation
 from app.models.user import User
+from app.services.cart_service import set_cart_max_eta
+from app.services.eta_service import parse_eta_constraint_update
 
 TOOL_START_MESSAGES: Dict[str, str] = {
     "search_restaurants": "Searching nearby restaurants…",
@@ -149,6 +151,24 @@ async def run_genie_turn_stream(
         if latest_pending_preview and latest_pending_preview.get("confirmation_id")
         else None
     )
+    active_max_eta: Optional[int] = (conversation.context_json or {}).get("max_eta_minutes")
+    if isinstance(active_max_eta, bool) or not isinstance(active_max_eta, int):
+        active_max_eta = None
+    has_eta_update, parsed_eta = parse_eta_constraint_update(user_message)
+    ctx_updates: Dict[str, Any] = {}
+    if has_eta_update:
+        active_max_eta = parsed_eta
+        ctx_updates["max_eta_minutes"] = active_max_eta
+        # Sync authoritative backend cart constraint (and invalidate stale confirmation if changed)
+        set_cart_max_eta(db, user, max_eta_minutes=active_max_eta)
+        if parsed_eta is None or (
+            latest_pending_preview
+            and isinstance((latest_pending_preview.get("preview") or {}).get("eta_minutes"), int)
+            and latest_pending_preview["preview"]["eta_minutes"] > parsed_eta
+        ):
+            latest_pending_preview = None
+            earlier_turn_confirmation_id = None
+            ctx_updates["pending_preview"] = None
     final_text = ""
 
     yield format_sse(
@@ -160,14 +180,18 @@ async def run_genie_turn_stream(
 
     # Persist user message immediately so history stays consistent even if provider errors
     append_message(db, conversation, role="user", content=user_message.strip())
-    update_conversation_context(db, conversation, updates={}, auto_title=user_message)
+    update_conversation_context(db, conversation, updates=ctx_updates, auto_title=user_message)
     db.commit()
     db.refresh(conversation)
 
     llm_messages: List[Dict[str, Any]] = [
         {
             "role": "system",
-            "content": build_genie_system_prompt(user, pending_preview=latest_pending_preview),
+            "content": build_genie_system_prompt(
+                user,
+                pending_preview=latest_pending_preview,
+                max_eta_minutes=active_max_eta,
+            ),
         }
     ]
     llm_messages.extend(
@@ -241,6 +265,20 @@ async def run_genie_turn_stream(
                         )
                         continue
                     seen_calls.add(dedup_key)
+
+                    # Authoritative ETA propagation: LLM cannot silently drop or loosen active_max_eta
+                    if active_max_eta is not None and tc.name in (
+                        "search_restaurants",
+                        "get_menu",
+                        "add_to_cart",
+                        "preview_order",
+                        "place_order",
+                    ):
+                        raw_eta_arg = args.get("max_eta_minutes")
+                        if isinstance(raw_eta_arg, int) and not isinstance(raw_eta_arg, bool):
+                            args["max_eta_minutes"] = min(raw_eta_arg, active_max_eta)
+                        else:
+                            args["max_eta_minutes"] = active_max_eta
 
                     # Hard code-level confirmation security BEFORE calling MCP place_order
                     if tc.name == "place_order":
@@ -369,11 +407,13 @@ async def run_genie_turn_stream(
                     elif ok and tc.name == "place_order":
                         latest_pending_preview = None
                         earlier_turn_confirmation_id = None
+                        active_max_eta = None
                         update_conversation_context(
                             db,
                             conversation,
                             updates={
                                 "pending_preview": None,
+                                "max_eta_minutes": None,
                                 "last_order_number": tool_result.get("order_number"),
                             },
                         )
