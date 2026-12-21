@@ -62,7 +62,7 @@ def test_restaurant_search_filters_and_eta(client: TestClient) -> None:
 
     eta_filtered = client.get("/api/restaurants?city=Bengaluru&max_eta_minutes=30&limit=100", headers=headers)
     assert eta_filtered.status_code == 200
-    assert all(r["eta_minutes"] <= 30 for r in eta_filtered.json()["restaurants"])
+    assert all(r["fastest_eta_minutes"] <= 30 for r in eta_filtered.json()["restaurants"])
 
     # Price filter
     priced = client.get("/api/restaurants?max_price=150&limit=100", headers=headers)

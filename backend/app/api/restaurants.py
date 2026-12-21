@@ -26,6 +26,7 @@ def list_restaurants(
     max_eta_minutes: Optional[int] = Query(default=None, ge=1),
     open_only: bool = Query(default=False),
     q: Optional[str] = Query(default=None),
+    dish_query: Optional[str] = Query(default=None),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     current_user: Optional[User] = Depends(get_optional_user),
@@ -44,6 +45,7 @@ def list_restaurants(
         max_eta_minutes=max_eta_minutes,
         open_only=open_only,
         query=q,
+        dish_query=dish_query,
         limit=limit,
         offset=offset,
     )

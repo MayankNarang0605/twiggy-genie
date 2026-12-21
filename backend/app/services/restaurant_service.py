@@ -15,6 +15,7 @@ from app.services.guardrails import (
     evaluate_dish_for_user,
     serialize_untrusted_restaurant_description,
 )
+from app.services.pricing_service import calculate_order_pricing
 
 
 def _serialize_restaurant(
@@ -26,9 +27,19 @@ def _serialize_restaurant(
     available_dishes = [d for d in dishes if d.is_available]
     prep_values = [d.prep_minutes for d in available_dishes]
     prep_est = median_prep_minutes(prep_values, default=18)
+    min_prep = min(prep_values) if prep_values else 18
 
     eta = calculate_eta(
         prep_minutes=prep_est,
+        restaurant_lat=restaurant.lat,
+        restaurant_lng=restaurant.lng,
+        restaurant_city=restaurant.city,
+        user_lat=user.lat if user else None,
+        user_lng=user.lng if user else None,
+        user_city=user.city if user else None,
+    )
+    fastest_eta = calculate_eta(
+        prep_minutes=min_prep,
         restaurant_lat=restaurant.lat,
         restaurant_lng=restaurant.lng,
         restaurant_city=restaurant.city,
@@ -45,6 +56,11 @@ def _serialize_restaurant(
     nonveg_count = sum(1 for d in available_dishes if d.veg_type == "nonveg")
     min_price = min((d.price for d in available_dishes), default=None)
     max_price = max((d.price for d in available_dishes), default=None)
+    min_final_payable = (
+        str(calculate_order_pricing([(min_price, 1)]).total_amount)
+        if min_price is not None
+        else None
+    )
     safe_for_user_count = (
         sum(
             1
@@ -66,12 +82,14 @@ def _serialize_restaurant(
         "open_hours": restaurant.open_hours,
         "is_open": restaurant.is_open,
         "eta_minutes": eta.eta_minutes,
+        "fastest_eta_minutes": fastest_eta.eta_minutes,
         "estimated_prep_minutes": eta.prep_minutes,
         "estimated_travel_minutes": eta.travel_minutes,
         "distance_km": eta.distance_km,
         "distance_source": eta.distance_source,
         "eta_methodology": eta.methodology,
         "min_dish_price": min_price,
+        "min_final_payable_1x": min_final_payable,
         "max_dish_price": max_price,
         "dietary_summary": {
             "veg_dishes": veg_count,
@@ -98,6 +116,7 @@ def search_restaurants(
     max_eta_minutes: Optional[int] = None,
     open_only: bool = False,
     query: Optional[str] = None,
+    dish_query: Optional[str] = None,
     limit: int = 20,
     offset: int = 0,
 ) -> Dict[str, Any]:
@@ -137,10 +156,13 @@ def search_restaurants(
         dishes_by_rest[d.restaurant_id].append(d)
 
     results: List[Dict[str, Any]] = []
+    dish_needle = dish_query.strip().lower() if dish_query and dish_query.strip() else None
     for r in restaurants:
         r_dishes = dishes_by_rest.get(r.id, [])
         available = [d for d in r_dishes if d.is_available]
 
+        if dish_needle and not any(dish_needle in d.name.lower() for d in available):
+            continue
         if veg_only and not any(d.veg_type == "veg" for d in available):
             continue
         if jain_only and not any(
@@ -151,7 +173,8 @@ def search_restaurants(
             continue
 
         serialized = _serialize_restaurant(r, r_dishes, user=user)
-        if max_eta_minutes is not None and serialized["eta_minutes"] > max_eta_minutes:
+        # Filter against fastest_eta_minutes so restaurants with fast dishes (e.g. R109 D2707 @ 30m) remain discoverable
+        if max_eta_minutes is not None and serialized["fastest_eta_minutes"] > max_eta_minutes:
             continue
         results.append(serialized)
 

@@ -110,10 +110,10 @@ def load_and_validate_confirmation(
             code="CART_CHANGED_SINCE_PREVIEW",
         )
 
-    if record.requires_high_value_ack and not high_value_acknowledged:
+    if record.requires_high_value_ack and high_value_acknowledged is not True:
         raise AppError(
             f"Order total ₹{record.total_amount} exceeds ₹2,000.00. "
-            "Explicit high-value acknowledgement (high_value_acknowledged=true) is required.",
+            "Explicit boolean high-value acknowledgement (high_value_acknowledged=true) is required.",
             status_code=422,
             code="HIGH_VALUE_ACK_REQUIRED",
             details={
