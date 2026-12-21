@@ -16,21 +16,23 @@ Twiggy Genie is an AI-powered food ordering platform composed of three interconn
 
 ---
 
-## Day 1 Status — Implemented & Verified
+## Project Status
 
-- [x] Dataset inspected and documented in `DATASET_ANALYSIS.md` (`120` restaurants, `3,000` dishes, `40` intents)
-- [x] Clean modular FastAPI backend (`backend/app/`) with SQLAlchemy 2.x & Pydantic v2
-- [x] Database models & Alembic migrations (`users`, `addresses`, `auth_tokens`, `restaurants`, `dishes` + pre-scaffolded Day 2 commerce/conversation tables)
-- [x] Idempotent, validating seed script (`backend/seed/seed_db.py`) preserving original IDs (`R001`–`R120`, `D0001`–`D3000`)
-- [x] Secure authentication: `bcrypt` password hashing + signed JWT Bearer tokens backed by `auth_tokens` revocation registry
-- [x] User profile retrieval/update (`GET /api/auth/me`, `GET/PUT/PATCH /api/profile`)
-- [x] Official evaluation-token endpoint: **`POST /api/eval/token`** (creates fresh isolated user per call, returns `{"token": "..."}`)
-- [x] Automated `pytest` suite covering health, seed integrity, auth, profiles, JWT tampering/revocation, and eval-token isolation
+- [x] **Day 1 — Foundation:** Dataset audit (`DATASET_ANALYSIS.md`), Alembic schema, Neon PostgreSQL 18.7 verified, idempotent bulk seeding (`120` restaurants / `3,000` dishes), JWT auth + revocation, profiles, addresses, exact `POST /api/eval/token`
+- [x] **Day 2 — Commerce API & Remote MCP Server (`/mcp`):**
+  - Restaurant discovery, Haversine ETA, menu retrieval with per-user safety flags
+  - Cart management (single-restaurant enforcement, `extra="forbid"` tamper protection)
+  - Deterministic backend guardrails (`veg`/`jain`/`eggetarian`/`nonveg`, fail-closed allergens, closed restaurants, prompt-injection defense)
+  - Exact `Decimal` pricing, budget warnings & mandatory **`> ₹2,000`** high-value acknowledgement gate
+  - Secure server-side single-use `confirmation_id` (SHA-256 hashed, 5-min TTL, invalidated on cart edit)
+  - Order lifecycle simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) & safe cancellation
+  - Remote **Streamable HTTP MCP server at `/mcp`** (`mcp 1.30.0`) with Bearer auth and exact **8 required tools**
 
 ### Pending Milestones
-- [ ] **Day 2 (M2, M3, M5):** Restaurant search + deterministic ETA, menu, cart, guardrails, order lifecycle simulator, remote Streamable HTTP MCP server (`/mcp`)
-- [ ] **Day 3 (M4, G1):** Genie agent + Next.js web UI
-- [ ] **Day 4–5 (M6, G3):** `evaluations/run_evals.py` on 25+ intents, deployment, final submission
+- [ ] **Day 3 (M4, G1):** Genie AI agent (same 8 MCP tools) + Next.js web UI
+- [ ] **Day 4–5 (M6, G3):** `evaluations/run_evals.py` on 25+ intents, cloud deployment, final submission
+
+See [DAY2_IMPLEMENTATION.md](./DAY2_IMPLEMENTATION.md) for the complete Day 2 endpoint table, MCP tool list, and MCP Inspector connection steps.
 
 ---
 

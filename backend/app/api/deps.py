@@ -23,3 +23,13 @@ def get_current_user(
     db: Session = Depends(get_db),
 ) -> User:
     return authenticate_bearer_token(db, token)
+
+
+def get_optional_user(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> User | None:
+    if not authorization:
+        return None
+    token = extract_bearer_token(authorization)
+    return authenticate_bearer_token(db, token)

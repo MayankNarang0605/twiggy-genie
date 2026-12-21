@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 1440
     bcrypt_rounds: int = 12
-    confirmation_ttl_minutes: int = 10
+    confirmation_ttl_minutes: int = 5
 
     # Commerce & Simulator (Day 2)
     delivery_base_dispatch_minutes: int = 5

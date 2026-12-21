@@ -2,16 +2,17 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
-    Float,
     ForeignKey,
     Integer,
     JSON,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -86,8 +87,11 @@ class OrderConfirmation(Base):
     cart_version: Mapped[int] = mapped_column(Integer, nullable=False)
     cart_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     snapshot_json: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
-    total_amount: Mapped[float] = mapped_column(Float, nullable=False)
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     requires_high_value_ack: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    high_value_acknowledged_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     consumed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     invalidated_at: Mapped[Optional[datetime]] = mapped_column(
@@ -122,12 +126,19 @@ class Order(Base):
         nullable=False,
     )
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="PLACED", index=True)
+    delivery_address_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("addresses.id", ondelete="SET NULL"), nullable=True
+    )
     delivery_address: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    subtotal: Mapped[float] = mapped_column(Float, nullable=False)
-    delivery_fee: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
-    platform_fee: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
-    gst: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
-    total_amount: Mapped[float] = mapped_column(Float, nullable=False)
+    subtotal: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    delivery_fee: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), nullable=False, default=Decimal("0.00")
+    )
+    platform_fee: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), nullable=False, default=Decimal("0.00")
+    )
+    gst: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     eta_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     placed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -171,6 +182,7 @@ class OrderStatusEvent(Base):
     order_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    previous_status: Mapped[Optional[str]] = mapped_column(String(24), nullable=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False)
     note: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(

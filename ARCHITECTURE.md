@@ -1,7 +1,7 @@
 # Architecture — Twiggy Genie
 
 > **India AI Open 2026 | Round 2: Build | AI Engineer Track**
-> Current state: **Day 1 Foundation** (Commerce API core, Database, Dataset Seeding, Auth, Profile, and `POST /api/eval/token`).
+> Current state: **Day 2 Complete** (Commerce API, deterministic guardrails, Decimal pricing, transactional order confirmation, lifecycle simulator, and remote Streamable HTTP MCP Server at `/mcp`).
 
 ---
 
