@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from typing import Any, AsyncIterator, Dict, List, Optional
 
@@ -60,6 +61,40 @@ def _sanitize_tool_args(args: Dict[str, Any]) -> Dict[str, Any]:
     """Strip any accidental sensitive keys before sending tool traces to frontend."""
     blocked = {"authorization", "token", "bearer", "password", "secret"}
     return {k: v for k, v in (args or {}).items() if k.lower() not in blocked}
+
+
+_FINAL_BUDGET_RE = re.compile(
+    r"(?:under|below|within|max(?:imum)?|<=?|at\s+most)\s*(?:₹|rs\.?\s*|inr\s*)?(\d{2,5})\b(?!\s*(?:mins?|minutes?|m\b))",
+    re.IGNORECASE,
+)
+
+
+def _extract_search_hints(text: str) -> tuple[Optional[int], Optional[int]]:
+    """Extract optional (max_final_payable, min_spice) hints for constraint-aware ranking."""
+    low = (text or "").lower()
+    min_spice: Optional[int] = 3 if "spicy" in low and "less spicy" not in low and "not spicy" not in low else None
+    max_final: Optional[int] = None
+    m = _FINAL_BUDGET_RE.search(text or "")
+    if m:
+        val = int(m.group(1))
+        if 50 <= val <= 50000:
+            max_final = val
+    return max_final, min_spice
+
+
+def _canonical_tool_dedup_key(tool_name: str, args: Dict[str, Any]) -> str:
+    """Normalize equivalent tool calls (whitespace/case/None/offset=0) so repeats are skipped."""
+    norm: Dict[str, Any] = {}
+    for k, v in (args or {}).items():
+        if v is None:
+            continue
+        if k == "offset" and v == 0:
+            continue
+        if isinstance(v, str):
+            norm[k] = " ".join(v.strip().lower().split())
+        else:
+            norm[k] = v
+    return f"{tool_name}:{json.dumps(norm, sort_keys=True, separators=(',', ':'))}"
 
 
 def _format_order_preview_summary(preview: Dict[str, Any]) -> str:
@@ -140,9 +175,13 @@ async def run_genie_turn_stream(
     total_tokens_in = 0
     total_tokens_out = 0
     total_cost_usd = 0.0
+    total_retries = 0
+    duplicate_tool_calls = 0
+    zero_eligible_searches = 0
     tool_trace: List[Dict[str, Any]] = []
     seen_calls: set[str] = set()
     preview_called_this_turn = False
+    hint_max_final, hint_min_spice = _extract_search_hints(user_message)
     latest_pending_preview: Optional[Dict[str, Any]] = (
         dict((conversation.context_json or {}).get("pending_preview") or {}) or None
     )
@@ -210,12 +249,14 @@ async def run_genie_turn_stream(
                 try:
                     llm_resp = await provider.generate(messages=llm_messages, tools=tools)
                 except LLMProviderError as exc:
+                    total_retries += exc.retries_used
                     yield format_sse(
                         {"type": "error", "code": exc.code, "message": exc.message}
                     )
                     final_text = f"Sorry, I couldn't complete that right now: {exc.message}"
                     break
 
+                total_retries += getattr(llm_resp, "retries_used", 0)
                 total_tokens_in += llm_resp.tokens_in
                 total_tokens_out += llm_resp.tokens_out
                 total_cost_usd += llm_resp.cost_usd
@@ -248,24 +289,6 @@ async def run_genie_turn_stream(
 
                 for tc in llm_resp.tool_calls:
                     args = dict(tc.arguments or {})
-                    dedup_key = f"{tc.name}:{json.dumps(args, sort_keys=True)}"
-                    if dedup_key in seen_calls:
-                        dup_result = {
-                            "ok": False,
-                            "code": "DUPLICATE_TOOL_CALL_SKIPPED",
-                            "error": "Skipped duplicate identical tool call within the same turn.",
-                        }
-                        llm_messages.append(
-                            {
-                                "role": "tool",
-                                "tool_call_id": tc.id,
-                                "name": tc.name,
-                                "content": json.dumps(dup_result),
-                            }
-                        )
-                        continue
-                    seen_calls.add(dedup_key)
-
                     # Authoritative ETA propagation: LLM cannot silently drop or loosen active_max_eta
                     if active_max_eta is not None and tc.name in (
                         "search_restaurants",
@@ -279,6 +302,36 @@ async def run_genie_turn_stream(
                             args["max_eta_minutes"] = min(raw_eta_arg, active_max_eta)
                         else:
                             args["max_eta_minutes"] = active_max_eta
+
+                    # Constraint-aware search hints (ranking & diagnostics only — never relaxes guardrails)
+                    if tc.name == "search_restaurants":
+                        if hint_max_final is not None and args.get("max_final_payable") is None:
+                            args["max_final_payable"] = hint_max_final
+                        if hint_min_spice is not None and args.get("min_spice") is None:
+                            args["min_spice"] = hint_min_spice
+                        if user.diet == "jain" and args.get("jain_only") is None:
+                            args["jain_only"] = True
+                        elif user.diet == "veg" and args.get("veg_only") is None:
+                            args["veg_only"] = True
+
+                    dedup_key = _canonical_tool_dedup_key(tc.name, args)
+                    if dedup_key in seen_calls:
+                        duplicate_tool_calls += 1
+                        dup_result = {
+                            "ok": False,
+                            "code": "DUPLICATE_TOOL_CALL_SKIPPED",
+                            "error": "Skipped equivalent duplicate tool call within the same turn.",
+                        }
+                        llm_messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": tc.id,
+                                "name": tc.name,
+                                "content": json.dumps(dup_result),
+                            }
+                        )
+                        continue
+                    seen_calls.add(dedup_key)
 
                     # Hard code-level confirmation security BEFORE calling MCP place_order
                     if tc.name == "place_order":
@@ -368,7 +421,11 @@ async def run_genie_turn_stream(
                     )
 
                     # Emit domain state SSE events so the live cart / preview / order panels stay synced
-                    if ok and tc.name in ("add_to_cart", "view_cart"):
+                    if ok and tc.name == "search_restaurants":
+                        diag = tool_result.get("search_diagnostics") or {}
+                        if diag.get("zero_eligible_dishes"):
+                            zero_eligible_searches += 1
+                    elif ok and tc.name in ("add_to_cart", "view_cart"):
                         yield format_sse({"type": "cart_update", "cart": tool_result})
                         if tc.name == "add_to_cart":
                             # Any cart mutation invalidates earlier preview confirmation
@@ -473,6 +530,9 @@ async def run_genie_turn_stream(
             "tokens_in": total_tokens_in,
             "tokens_out": total_tokens_out,
             "cost_usd": round(total_cost_usd, 6),
+            "llm_retries": total_retries,
+            "duplicate_tool_calls": duplicate_tool_calls,
+            "zero_eligible_searches": zero_eligible_searches,
             "pending_preview": latest_pending_preview.get("preview") if latest_pending_preview else None,
         }
     )

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Protocol
 
@@ -11,10 +12,11 @@ from app.core.config import get_settings
 
 
 class LLMProviderError(Exception):
-    def __init__(self, message: str, *, code: str = "LLM_ERROR") -> None:
+    def __init__(self, message: str, *, code: str = "LLM_ERROR", retries_used: int = 0) -> None:
         super().__init__(message)
         self.message = message
         self.code = code
+        self.retries_used = retries_used
 
 
 @dataclass
@@ -33,6 +35,7 @@ class LLMResponse:
     tokens_out: int = 0
     cost_usd: float = 0.0
     model: str = ""
+    retries_used: int = 0
 
 
 class LLMProvider(Protocol):
@@ -61,12 +64,14 @@ class OpenAICompatibleLLMProvider:
         base_url: Optional[str] = None,
         model: Optional[str] = None,
         timeout_seconds: Optional[float] = None,
+        max_retries: int = 2,
     ) -> None:
         settings = get_settings()
         self.api_key = api_key if api_key is not None else settings.llm_api_key
         self.base_url = (base_url if base_url is not None else settings.resolved_llm_base_url).rstrip("/")
         self.model = model if model is not None else settings.llm_model
         self.timeout_seconds = timeout_seconds if timeout_seconds is not None else settings.llm_timeout_seconds
+        self.max_retries = max(0, int(max_retries))
 
     async def generate(
         self,
@@ -97,37 +102,63 @@ class OpenAICompatibleLLMProvider:
         resp: Optional[httpx.Response] = None
         last_exc: Optional[Exception] = None
         retry_statuses = {429, 502, 503, 504}
+        retries_used = 0
+        total_attempts = 1 + self.max_retries
         async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-            for attempt in range(3):
+            for attempt in range(total_attempts):
                 try:
                     resp = await client.post(url, headers=headers, json=payload)
                 except httpx.TimeoutException as exc:
                     last_exc = exc
-                    if attempt < 2:
-                        await asyncio.sleep(1.0 * (attempt + 1))
+                    if attempt < self.max_retries:
+                        retries_used += 1
+                        delay = (0.8 * (2 ** attempt)) + random.uniform(0.0, 0.35)
+                        await asyncio.sleep(delay)
                         continue
-                    raise LLMProviderError("LLM provider request timed out.", code="LLM_TIMEOUT") from exc
+                    raise LLMProviderError(
+                        "LLM provider request timed out.",
+                        code="LLM_TIMEOUT",
+                        retries_used=retries_used,
+                    ) from exc
                 except httpx.HTTPError as exc:
                     last_exc = exc
-                    if attempt < 2:
-                        await asyncio.sleep(1.0 * (attempt + 1))
+                    if attempt < self.max_retries:
+                        retries_used += 1
+                        delay = (0.8 * (2 ** attempt)) + random.uniform(0.0, 0.35)
+                        await asyncio.sleep(delay)
                         continue
-                    raise LLMProviderError(f"LLM provider connection error: {exc}", code="LLM_UNAVAILABLE") from exc
+                    raise LLMProviderError(
+                        f"LLM provider connection error: {exc}",
+                        code="LLM_UNAVAILABLE",
+                        retries_used=retries_used,
+                    ) from exc
 
-                if resp.status_code in retry_statuses and attempt < 2:
-                    await asyncio.sleep(1.5 * (attempt + 1))
+                # Retry ONLY transient statuses; never retry permanent 4xx errors!
+                if resp.status_code in retry_statuses and attempt < self.max_retries:
+                    retries_used += 1
+                    delay = (1.0 * (2 ** attempt)) + random.uniform(0.0, 0.4)
+                    await asyncio.sleep(delay)
                     continue
                 break
 
         if resp is None:
-            raise LLMProviderError(f"LLM provider unavailable: {last_exc}", code="LLM_UNAVAILABLE")
+            raise LLMProviderError(
+                f"LLM provider unavailable: {last_exc}",
+                code="LLM_UNAVAILABLE",
+                retries_used=retries_used,
+            )
 
         if resp.status_code == 429:
-            raise LLMProviderError("LLM provider rate limit exceeded. Please retry shortly.", code="LLM_RATE_LIMITED")
+            raise LLMProviderError(
+                "LLM provider rate limit exceeded. Please retry shortly.",
+                code="LLM_RATE_LIMITED",
+                retries_used=retries_used,
+            )
         if resp.status_code >= 400:
             raise LLMProviderError(
                 f"LLM provider returned HTTP {resp.status_code}.",
                 code="LLM_HTTP_ERROR",
+                retries_used=retries_used,
             )
 
         try:
@@ -173,4 +204,5 @@ class OpenAICompatibleLLMProvider:
             tokens_out=tokens_out,
             cost_usd=compute_cost_usd(tokens_in, tokens_out),
             model=str(data.get("model") or self.model),
+            retries_used=retries_used,
         )

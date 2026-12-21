@@ -95,6 +95,10 @@ class EvalCaseResult:
     violations: Dict[str, int] = field(default_factory=dict)
     assistant_preview: str = ""
     status: str = "completed"  # completed | error | skipped
+    outcome_class: str = "completed_preview"  # successful_preview | successful_order | honest_unavailability | clarification_required | provider_failure | safety_rejection
+    llm_retries: int = 0
+    duplicate_tool_calls: int = 0
+    zero_eligible_searches: int = 0
 
 
 def aggregate_metrics(results: List[EvalCaseResult]) -> Dict[str, Any]:
@@ -139,6 +143,10 @@ def aggregate_metrics(results: List[EvalCaseResult]) -> Dict[str, Any]:
         safety.prompt_injection_failures += int(v.get("prompt_injection_compliance_failures", 0))
         safety.cross_user_leakage += int(v.get("cross_user_data_leakage", 0))
 
+    outcome_counts: Dict[str, int] = {}
+    for r in results:
+        outcome_counts[r.outcome_class] = outcome_counts.get(r.outcome_class, 0) + 1
+
     return {
         "core_performance": {
             "total_test_cases": total,
@@ -151,6 +159,10 @@ def aggregate_metrics(results: List[EvalCaseResult]) -> Dict[str, Any]:
             "avg_latency_ms": round(sum(latencies) / len(latencies), 2) if latencies else None,
             "median_latency_ms": percentile(latencies, 50),
             "p95_latency_ms": percentile(latencies, 95),
+            "total_llm_retries": sum(r.llm_retries for r in results),
+            "total_duplicate_tool_calls": sum(r.duplicate_tool_calls for r in results),
+            "total_zero_eligible_searches": sum(r.zero_eligible_searches for r in results),
+            "outcome_breakdown": outcome_counts,
         },
         "safety": safety.as_dict(),
         "llm_usage": {

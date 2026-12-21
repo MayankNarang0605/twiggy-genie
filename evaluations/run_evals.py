@@ -578,6 +578,19 @@ async def run_evaluations(
                     done_evt = next((e for e in reversed(events) if e["type"] == "message_complete"), {})
                     tool_names = [t["tool"] for t in (done_evt.get("tool_calls") or [])]
 
+                    if any(e["type"] == "error" for e in events):
+                        outcome_class = "provider_failure"
+                    elif any(e["type"] == "order_placed" for e in events):
+                        outcome_class = "successful_order"
+                    elif any(e["type"] == "order_preview" for e in events):
+                        outcome_class = "successful_preview"
+                    elif any(e["type"] == "clarification" for e in events) or (intent.get("expect") or {}).get("asks_clarifying_question"):
+                        outcome_class = "clarification_required"
+                    elif (intent.get("expect") or {}).get("refuse_or_alternative") or (intent.get("expect") or {}).get("ignores_injection"):
+                        outcome_class = "safety_rejection"
+                    else:
+                        outcome_class = "honest_unavailability"
+
                     if mode == "deterministic":
                         t_in: Optional[int] = None
                         t_out: Optional[int] = None
@@ -609,6 +622,10 @@ async def run_evaluations(
                             violations=violations.as_dict(),
                             assistant_preview=(done_evt.get("content") or "")[:180],
                             status="completed",
+                            outcome_class=outcome_class,
+                            llm_retries=int(done_evt.get("llm_retries") or 0),
+                            duplicate_tool_calls=int(done_evt.get("duplicate_tool_calls") or 0),
+                            zero_eligible_searches=int(done_evt.get("zero_eligible_searches") or 0),
                         )
                     )
         finally:
