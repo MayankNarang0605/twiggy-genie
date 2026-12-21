@@ -38,6 +38,11 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
     return AuthResponse(token=token, user=UserProfileResponse.model_validate(user))
 
 
+@router.get("/auth/me", response_model=UserProfileResponse)
+def get_me(current_user: User = Depends(get_current_user)) -> UserProfileResponse:
+    return UserProfileResponse.model_validate(current_user)
+
+
 @router.post("/auth/logout")
 def logout(
     token: str = Depends(extract_bearer_token),
@@ -57,6 +62,16 @@ def issue_eval_token(payload: EvalTokenRequest, db: Session = Depends(get_db)) -
 @router.get("/profile", response_model=UserProfileResponse)
 def get_profile(current_user: User = Depends(get_current_user)) -> UserProfileResponse:
     return UserProfileResponse.model_validate(current_user)
+
+
+@router.put("/profile", response_model=UserProfileResponse)
+def put_profile(
+    payload: UpdateProfileRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> UserProfileResponse:
+    updated = update_user_profile(db, current_user, payload)
+    return UserProfileResponse.model_validate(updated)
 
 
 @router.patch("/profile", response_model=UserProfileResponse)

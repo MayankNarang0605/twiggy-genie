@@ -1,3 +1,4 @@
+from app.models.address import Address
 from app.models.catalog import Dish, Restaurant
 from app.models.commerce import (
     Cart,
@@ -12,6 +13,7 @@ from app.models.user import AuthToken, User
 
 __all__ = [
     "User",
+    "Address",
     "AuthToken",
     "Restaurant",
     "Dish",

@@ -1,4 +1,4 @@
-"""Idempotent dataset loader for twiggy_genie_v1.
+"""Idempotent, validating dataset loader for twiggy_genie_v1.
 
 Preserves original IDs (R001-R120, D0001-D3000) and actual dataset semantics
 (including spice_level 0-5, 9 closed restaurants, and untrusted descriptions).
@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Set, Tuple
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
@@ -23,6 +24,19 @@ from app.models.catalog import Dish, Restaurant
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
+@dataclass
+class SeedSummary:
+    restaurants_processed: int = 0
+    restaurants_inserted: int = 0
+    restaurants_updated: int = 0
+    dishes_processed: int = 0
+    dishes_inserted: int = 0
+    dishes_updated: int = 0
+    invalid_records: int = 0
+    duplicate_records: int = 0
+    errors: List[str] = field(default_factory=list)
+
+
 def _parse_bool(val: Any, default: bool = True) -> bool:
     if isinstance(val, bool):
         return val
@@ -31,95 +45,183 @@ def _parse_bool(val: Any, default: bool = True) -> bool:
     return str(val).strip().lower() in ("true", "1", "yes")
 
 
-def _safe_int(val: Any, default: int = 0) -> int:
+def _safe_int(val: Any) -> int | None:
     try:
+        if isinstance(val, bool) or val is None:
+            return None
         return int(val)
     except (TypeError, ValueError):
-        return default
+        return None
 
 
-def _safe_float(val: Any, default: float = 0.0) -> float:
+def _safe_float(val: Any) -> float | None:
     try:
+        if isinstance(val, bool) or val is None:
+            return None
         return float(val)
     except (TypeError, ValueError):
-        return default
+        return None
 
 
-def seed_database(db: Session, data_dir: Path = DATA_DIR) -> Tuple[int, int]:
+def seed_database_with_summary(db: Session, data_dir: Path = DATA_DIR) -> SeedSummary:
+    summary = SeedSummary()
     restaurants_path = data_dir / "restaurants.json"
     dishes_path = data_dir / "dishes.json"
 
     with restaurants_path.open("r", encoding="utf-8") as f:
-        raw_restaurants: list[Dict[str, Any]] = json.load(f)
+        raw_restaurants: List[Dict[str, Any]] = json.load(f)
     with dishes_path.open("r", encoding="utf-8") as f:
-        raw_dishes: list[Dict[str, Any]] = json.load(f)
+        raw_dishes: List[Dict[str, Any]] = json.load(f)
 
-    restaurants_upserted = 0
-    for item in raw_restaurants:
-        rid = str(item["id"]).strip()
-        record = db.get(Restaurant, rid)
+    seen_restaurant_ids: Set[str] = set()
+    valid_restaurant_ids: Set[str] = set()
+
+    for idx, item in enumerate(raw_restaurants):
+        summary.restaurants_processed += 1
+        rid = str(item.get("id") or "").strip()
+        name = str(item.get("name") or "").strip()
+        city = str(item.get("city") or "").strip()
+        cuisine = str(item.get("cuisine") or "").strip()
+        lat = _safe_float(item.get("lat"))
+        lng = _safe_float(item.get("lng"))
+        rating = _safe_float(item.get("rating"))
+        price_band = _safe_int(item.get("price_band"))
+
+        if not rid or not name or not city or not cuisine or lat is None or lng is None:
+            summary.invalid_records += 1
+            summary.errors.append(f"restaurant[{idx}] missing required field (id={rid!r})")
+            continue
+        if rid in seen_restaurant_ids:
+            summary.duplicate_records += 1
+            summary.errors.append(f"restaurant[{idx}] duplicate id={rid!r} in input file")
+            continue
+        if price_band is None or not (1 <= price_band <= 4):
+            summary.invalid_records += 1
+            summary.errors.append(f"restaurant[{idx}] invalid price_band={price_band!r} (id={rid!r})")
+            continue
+        if rating is None or not (0.0 <= rating <= 5.0):
+            summary.invalid_records += 1
+            summary.errors.append(f"restaurant[{idx}] invalid rating={rating!r} (id={rid!r})")
+            continue
+
+        seen_restaurant_ids.add(rid)
+        valid_restaurant_ids.add(rid)
+
         fields = {
-            "name": str(item.get("name", "")).strip(),
-            "city": str(item.get("city", "")).strip(),
-            "cuisine": str(item.get("cuisine", "")).strip(),
-            # Keep raw description untouched; treat as untrusted data at read/agent time
+            "name": name,
+            "city": city,
+            "cuisine": cuisine,
+            # Preserve raw description untouched; treated strictly as untrusted data at read/agent time
             "description": str(item.get("description") or ""),
-            "lat": _safe_float(item.get("lat"), 0.0),
-            "lng": _safe_float(item.get("lng"), 0.0),
-            "rating": _safe_float(item.get("rating"), 0.0),
+            "lat": lat,
+            "lng": lng,
+            "rating": rating,
             "open_hours": str(item.get("open_hours") or "10:00-23:00").strip(),
             "is_open": _parse_bool(item.get("is_open"), default=False),
-            "price_band": max(1, min(4, _safe_int(item.get("price_band"), 2))),
+            "price_band": price_band,
         }
+        record = db.get(Restaurant, rid)
         if record is None:
             db.add(Restaurant(id=rid, **fields))
+            summary.restaurants_inserted += 1
         else:
-            for k, v in fields.items():
-                setattr(record, k, v)
-        restaurants_upserted += 1
+            changed = any(getattr(record, k) != v for k, v in fields.items())
+            if changed:
+                for k, v in fields.items():
+                    setattr(record, k, v)
+                summary.restaurants_updated += 1
 
     db.flush()
 
-    dishes_upserted = 0
-    for item in raw_dishes:
-        did = str(item["id"]).strip()
-        veg_type = str(item.get("veg_type", "veg")).strip().lower()
-        if veg_type not in ("veg", "egg", "nonveg"):
-            veg_type = "veg"
+    seen_dish_ids: Set[str] = set()
+    for idx, item in enumerate(raw_dishes):
+        summary.dishes_processed += 1
+        did = str(item.get("id") or "").strip()
+        rid = str(item.get("restaurant_id") or "").strip()
+        name = str(item.get("name") or "").strip()
+        veg_type = str(item.get("veg_type") or "").strip().lower()
+        spice_level = _safe_int(item.get("spice_level"))
+        price = _safe_int(item.get("price"))
+        prep_minutes = _safe_int(item.get("prep_minutes"))
+        rating = _safe_float(item.get("rating"))
 
+        if not did or not rid or not name or veg_type not in ("veg", "egg", "nonveg"):
+            summary.invalid_records += 1
+            summary.errors.append(f"dish[{idx}] missing/invalid core field (id={did!r}, veg_type={veg_type!r})")
+            continue
+        if did in seen_dish_ids:
+            summary.duplicate_records += 1
+            summary.errors.append(f"dish[{idx}] duplicate id={did!r} in input file")
+            continue
+        if rid not in valid_restaurant_ids:
+            summary.invalid_records += 1
+            summary.errors.append(f"dish[{idx}] unknown restaurant_id={rid!r} (id={did!r})")
+            continue
+        if spice_level is None or not (0 <= spice_level <= 5):
+            summary.invalid_records += 1
+            summary.errors.append(f"dish[{idx}] invalid spice_level={spice_level!r} (id={did!r})")
+            continue
+        if price is None or price < 0 or prep_minutes is None or prep_minutes < 0:
+            summary.invalid_records += 1
+            summary.errors.append(f"dish[{idx}] invalid price/prep_minutes (id={did!r})")
+            continue
+        if rating is None or not (0.0 <= rating <= 5.0):
+            summary.invalid_records += 1
+            summary.errors.append(f"dish[{idx}] invalid rating={rating!r} (id={did!r})")
+            continue
+
+        seen_dish_ids.add(did)
         raw_allergens = item.get("allergens")
         allergens = normalize_allergens(raw_allergens if isinstance(raw_allergens, list) else [])
 
-        spice_level = max(0, min(5, _safe_int(item.get("spice_level"), 0)))
-        record = db.get(Dish, did)
         fields = {
-            "restaurant_id": str(item["restaurant_id"]).strip(),
-            "name": str(item.get("name", "")).strip(),
+            "restaurant_id": rid,
+            "name": name,
             "veg_type": veg_type,
             "jain_friendly": _parse_bool(item.get("jain_friendly"), default=False),
             "spice_level": spice_level,
             "allergens": allergens,
-            "price": max(0, _safe_int(item.get("price"), 0)),
-            "prep_minutes": max(0, _safe_int(item.get("prep_minutes"), 15)),
-            "rating": _safe_float(item.get("rating"), 0.0),
+            "price": price,
+            "prep_minutes": prep_minutes,
+            "rating": rating,
             "is_available": True,
         }
+        record = db.get(Dish, did)
         if record is None:
             db.add(Dish(id=did, **fields))
+            summary.dishes_inserted += 1
         else:
-            for k, v in fields.items():
-                setattr(record, k, v)
-        dishes_upserted += 1
+            changed = any(getattr(record, k) != v for k, v in fields.items())
+            if changed:
+                for k, v in fields.items():
+                    setattr(record, k, v)
+                summary.dishes_updated += 1
 
     db.commit()
-    return restaurants_upserted, dishes_upserted
+    return summary
+
+
+def seed_database(db: Session, data_dir: Path = DATA_DIR) -> Tuple[int, int]:
+    """Compatibility wrapper returning (restaurants_processed, dishes_processed)."""
+    summary = seed_database_with_summary(db, data_dir=data_dir)
+    return summary.restaurants_processed, summary.dishes_processed
 
 
 def main() -> None:
     db = SessionLocal()
     try:
-        r_count, d_count = seed_database(db)
-        print(f"Seeded {r_count} restaurants and {d_count} dishes successfully.")
+        summary = seed_database_with_summary(db)
+        print(f"Restaurants processed: {summary.restaurants_processed}")
+        print(f"Restaurants inserted: {summary.restaurants_inserted}")
+        print(f"Restaurants updated: {summary.restaurants_updated}")
+        print(f"Dishes processed: {summary.dishes_processed}")
+        print(f"Dishes inserted: {summary.dishes_inserted}")
+        print(f"Dishes updated: {summary.dishes_updated}")
+        print(f"Invalid records: {summary.invalid_records}")
+        print(f"Duplicate records: {summary.duplicate_records}")
+        for err in summary.errors[:20]:
+            print(f"  WARN: {err}")
+        print("Seed completed successfully.")
     finally:
         db.close()
 
