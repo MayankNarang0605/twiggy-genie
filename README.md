@@ -14,7 +14,7 @@ Twiggy Genie is an AI-powered food ordering platform composed of three interconn
 ## Feature Status
 
 - [x] Day 1 Kickoff — Dataset audit, master blueprint (`PROJECT_KNOWLEDGE.md`), repository setup
-- [ ] M1: Auth, profiles & exact `POST /api/eval/token`
+- [x] M1: Auth, profiles & exact `POST /api/eval/token` (verified with `pytest`: 7/7 passing)
 - [ ] M2: Commerce API, deterministic ETA & order lifecycle simulator
 - [ ] M3: Remote Streamable HTTP MCP server (`/mcp`) with 8 typed tools & Bearer auth
 - [ ] M4: Genie conversational AI agent (multi-turn, clarifying questions, preview + confirmation)
