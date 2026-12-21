@@ -15,6 +15,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.constants import normalize_allergens
@@ -75,6 +76,10 @@ def seed_database_with_summary(db: Session, data_dir: Path = DATA_DIR) -> SeedSu
 
     seen_restaurant_ids: Set[str] = set()
     valid_restaurant_ids: Set[str] = set()
+    existing_restaurants: Dict[str, Restaurant] = {
+        r.id: r for r in db.scalars(select(Restaurant)).all()
+    }
+    new_restaurants: List[Restaurant] = []
 
     for idx, item in enumerate(raw_restaurants):
         summary.restaurants_processed += 1
@@ -120,9 +125,9 @@ def seed_database_with_summary(db: Session, data_dir: Path = DATA_DIR) -> SeedSu
             "is_open": _parse_bool(item.get("is_open"), default=False),
             "price_band": price_band,
         }
-        record = db.get(Restaurant, rid)
+        record = existing_restaurants.get(rid)
         if record is None:
-            db.add(Restaurant(id=rid, **fields))
+            new_restaurants.append(Restaurant(id=rid, **fields))
             summary.restaurants_inserted += 1
         else:
             changed = any(getattr(record, k) != v for k, v in fields.items())
@@ -131,9 +136,13 @@ def seed_database_with_summary(db: Session, data_dir: Path = DATA_DIR) -> SeedSu
                     setattr(record, k, v)
                 summary.restaurants_updated += 1
 
+    if new_restaurants:
+        db.add_all(new_restaurants)
     db.flush()
 
     seen_dish_ids: Set[str] = set()
+    existing_dishes: Dict[str, Dish] = {d.id: d for d in db.scalars(select(Dish)).all()}
+    new_dishes: List[Dish] = []
     for idx, item in enumerate(raw_dishes):
         summary.dishes_processed += 1
         did = str(item.get("id") or "").strip()
@@ -186,9 +195,9 @@ def seed_database_with_summary(db: Session, data_dir: Path = DATA_DIR) -> SeedSu
             "rating": rating,
             "is_available": True,
         }
-        record = db.get(Dish, did)
+        record = existing_dishes.get(did)
         if record is None:
-            db.add(Dish(id=did, **fields))
+            new_dishes.append(Dish(id=did, **fields))
             summary.dishes_inserted += 1
         else:
             changed = any(getattr(record, k) != v for k, v in fields.items())
@@ -197,6 +206,8 @@ def seed_database_with_summary(db: Session, data_dir: Path = DATA_DIR) -> SeedSu
                     setattr(record, k, v)
                 summary.dishes_updated += 1
 
+    if new_dishes:
+        db.add_all(new_dishes)
     db.commit()
     return summary
 

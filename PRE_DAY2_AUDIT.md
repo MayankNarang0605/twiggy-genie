@@ -10,7 +10,7 @@
 
 | Verification | Result | Evidence |
 | :--- | :---: | :--- |
-| **PostgreSQL** | **BLOCKED** *(DDL fixed & offline SQL verified)* | No `.env`, `DATABASE_URL`, `psql`, `postgres`, or `docker` found locally — cannot run live Postgres connection test yet. **Critical bug found & fixed:** 12 SQLite-style `sa.text('(CURRENT_TIMESTAMP)')` defaults replaced with `sa.text('CURRENT_TIMESTAMP')` in both Alembic migrations. Offline `alembic upgrade head --sql` compiled **281 lines** of valid Postgres DDL with **`0` bad `(CURRENT_TIMESTAMP)` matches**. |
+| **PostgreSQL** | **PASS** *(Live Neon 18.7 verified!)* | Connected to live Neon **`PostgreSQL 18.7`** (`neondb`, `ap-southeast-1`). Upgraded both Alembic migrations (`9e2f9cb0531f` → `310a1418f225`), seeded `120` restaurants & `3,000` dishes idempotently (`0` inserts/`0` duplicates/`0` invalid on repeat run), verified `14` tables, FKs, unique indexes, `0` orphan dishes, `R001`/`D0001`, and transaction-wrapped User+Address+Eval JWT round-trip (rolled back cleanly). *(Critical bug fixed beforehand: 12 SQLite-style `sa.text('(CURRENT_TIMESTAMP)')` defaults replaced with `sa.text('CURRENT_TIMESTAMP')`.)* |
 | **Dataset metadata** | **PASS** | `3,000/3,000` dishes have valid `veg_type`, `jain_friendly`, `allergens`, `spice_level` (`0–5`); `0` missing/null; `0` wheat/dairy/peanut/nut/egg/shellfish/soy keyword mismatches (`62` nonveg dishes carry `egg` allergen — handled by explicit allergen checks). `8/120` restaurant descriptions contain prompt injections. See `GUARDRAIL_METADATA_AUDIT.md`. |
 | **JWT authentication** | **PASS** | Verified login JWTs, eval JWTs, expired JWTs, DB-expired tokens, revoked tokens, tampered signatures, 6 malformed/missing Bearer headers, and cross-user isolation (`22/22` pytest passed). |
 | **MCP readiness** | **READY** *(endpoint pending Day 2)* | Shared functions `extract_bearer_token()` (`app/api/deps.py`) and `authenticate_bearer_token()` (`app/services/auth_service.py`) validate JWT signature, claims, expiry, DB revocation, and user isolation for both normal and eval tokens — zero duplicate JWT system needed for Day 2 `/mcp`. End-to-end `/mcp` HTTP testing is **pending Day 2 implementation**. |
@@ -39,13 +39,16 @@ In PostgreSQL, `DEFAULT (CURRENT_TIMESTAMP)` raises `syntax error at or near "("
 - `backend/migrations/versions/9e2f9cb0531f_initial_schema.py`: replaced **11** occurrences of `sa.text('(CURRENT_TIMESTAMP)')` → `sa.text('CURRENT_TIMESTAMP')`.
 - `backend/migrations/versions/310a1418f225_add_addresses_table.py`: replaced **1** occurrence of `sa.text('(CURRENT_TIMESTAMP)')` → `sa.text('CURRENT_TIMESTAMP')`.
 
-### Live PostgreSQL Test Result
-- **Status: `BLOCKED`** (honestly not tested live).
-- `.env` present at repo root: `False`
-- `backend/.env` present: `False`
-- `DATABASE_URL` set in environment: `False`
-- `psql`, `postgres`, `docker` installed on machine: none found.
-- Existing `backend/twiggy_dev.db` was **not** deleted or modified.
+### Live PostgreSQL Test Result (Neon — `ap-southeast-1`)
+- **Status: `PASS`**
+- **Server:** `PostgreSQL 18.7 (fc890652) on aarch64-unknown-linux-gnu` (`neondb`, user `neondb_owner`)
+- **Alembic revision:** `310a1418f225 (head)` (both `9e2f9cb0531f` and `310a1418f225` applied cleanly)
+- **Tables found:** `14` (`missing expected: []`)
+- **Integrity:** `Restaurants: 120 | Dishes: 3000 | Orphan dishes: 0 | R001 present: True | D0001 present: True`
+- **Repeat seed (`seed_db.py`):** `Restaurants processed: 120, inserted: 0, updated: 0 | Dishes processed: 3000, inserted: 0, updated: 0 | Invalid: 0 | Duplicate: 0`
+- **Write smoke test:** User + Address + Eval JWT + `authenticate_bearer_token()` **PASS** (rolled back cleanly)
+- **Performance fix applied during verification:** upgraded `backend/seed/seed_db.py` to bulk preload existing rows (`2 SELECT`s + `db.add_all()`), reducing remote Neon seeding from ~6 minutes (row-by-row `db.get()`) to **~5 seconds**.
+- **Test isolation:** `backend/tests/conftest.py` hard-sets `DATABASE_URL=sqlite:///:memory:` before app imports so `pytest` never touches Neon.
 
 ### How to Configure Live PostgreSQL (Windows PowerShell)
 Recommended fastest path for this competition (free tier, stays up past 31 Jan 2027): **Neon** (https://neon.tech) or **Supabase** (https://supabase.com).

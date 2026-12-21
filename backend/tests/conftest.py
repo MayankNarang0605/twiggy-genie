@@ -9,8 +9,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
-# Fast bcrypt rounds for unit tests only
+# Fast bcrypt rounds and hard SQLite isolation for tests (never touch Neon/prod!)
 os.environ["BCRYPT_ROUNDS"] = "4"
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+os.environ["APP_ENV"] = "test"
 
 from app.core.config import get_settings
 from app.core.database import Base, get_db

@@ -137,6 +137,12 @@ Supported `diet` values: `veg`, `jain`, `eggetarian`, `nonveg`. Allergens are no
 
 ---
 
-## Known Limitations (Day 1)
-- Local development currently uses SQLite (`backend/twiggy_dev.db`) until a hosted PostgreSQL URL (Neon/Supabase) is configured in `.env`. All SQLAlchemy models and Alembic migrations are written for PostgreSQL compatibility.
+## Known Limitations & Environment Notes
+- **Live database:** Verified against **Neon PostgreSQL 18.7** (`backend/.env`, gitignored). `config.py` automatically normalizes `postgres://` / `postgresql://` URLs to `postgresql+psycopg://`.
+- **Automated tests:** `pytest` enforces hard SQLite isolation (`backend/tests/conftest.py`) so running tests never modifies Neon.
+- **Verify Neon anytime:**
+  ```powershell
+  Set-Location E:\TWIGGY\backend
+  .\.venv\Scripts\python.exe scripts/verify_postgres.py
+  ```
 - Restaurant search, menus, carts, orders, guardrails, order simulator, MCP server (`/mcp`), Genie agent, frontend, and eval runner are scheduled for Days 2–5.

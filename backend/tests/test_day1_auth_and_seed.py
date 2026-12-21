@@ -83,6 +83,24 @@ def test_normalization_helpers() -> None:
     assert normalize_city("Gurugram") == "Gurugram"
 
 
+def test_database_url_normalization() -> None:
+    from app.core.config import Settings
+
+    assert (
+        Settings(database_url="postgres://u:p@h/db?sslmode=require").database_url
+        == "postgresql+psycopg://u:p@h/db?sslmode=require"
+    )
+    assert (
+        Settings(database_url="postgresql://u:p@h/db?sslmode=require").database_url
+        == "postgresql+psycopg://u:p@h/db?sslmode=require"
+    )
+    assert (
+        Settings(database_url="postgresql+psycopg://u:p@h/db").database_url
+        == "postgresql+psycopg://u:p@h/db"
+    )
+    assert Settings(database_url="sqlite:///./local.db").is_sqlite is True
+
+
 @pytest.mark.parametrize("diet", ["veg", "jain", "eggetarian", "nonveg"])
 def test_eval_token_supports_all_official_diets(client: TestClient, diet: str) -> None:
     resp = client.post(

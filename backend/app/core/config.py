@@ -51,6 +51,16 @@ class Settings(BaseSettings):
     mcp_server_path: str = "/mcp"
     mcp_public_url: str = "http://localhost:8000/mcp"
 
+    @field_validator("database_url")
+    @classmethod
+    def _normalize_database_url(cls, v: str) -> str:
+        url = (v or "").strip()
+        if url.startswith("postgres://"):
+            return "postgresql+psycopg://" + url[len("postgres://") :]
+        if url.startswith("postgresql://"):
+            return "postgresql+psycopg://" + url[len("postgresql://") :]
+        return url
+
     @field_validator("jwt_algorithm")
     @classmethod
     def _validate_jwt_algorithm(cls, v: str) -> str:
