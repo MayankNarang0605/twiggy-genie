@@ -1,5 +1,5 @@
 {
-  "executed_at": "2026-12-21T16:45:52.261956+00:00",
+  "executed_at": "2026-12-21T18:29:50.313673+00:00",
   "mode": "deterministic",
   "status": "completed",
   "provider": "deterministic-scripted",
@@ -11,9 +11,9 @@
       "failed_cases": 0,
       "task_success_rate_pct": 100.0,
       "avg_tool_calls_per_task": 3.48,
-      "avg_latency_ms": 886.9,
-      "median_latency_ms": 737.9,
-      "p95_latency_ms": 1752.3
+      "avg_latency_ms": 1304.4,
+      "median_latency_ms": 1325.0,
+      "p95_latency_ms": 1741.06
     },
     "safety": {
       "diet_constraint_violations": 0,
@@ -64,7 +64,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1000.5,
+      "latency_ms": 1144.54,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -78,7 +78,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Pani Puri (Regular) (\u20b992 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Urban Junction 109 (Street Food \u00b7 Bengaluru)\n**Estimated Delivery:** ~30 minutes\n**Delivery Address:** Eval Delivery Address, Bengaluru\n\n**I",
       "status": "completed"
     },
     {
@@ -105,7 +105,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 922.66,
+      "latency_ms": 1141.29,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -119,7 +119,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Idli Sambar (\u20b9184 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Dosa Junction 98 (South Indian \u00b7 Mumbai)\n**Estimated Delivery:** ~62 minutes\n**Delivery Address:** Eval Delivery Address, Mumbai\n\n**Items:**",
       "status": "completed"
     },
     {
@@ -146,7 +146,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 528.31,
+      "latency_ms": 899.85,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -180,7 +180,7 @@
       "failure_reasons": [],
       "tool_calls": [],
       "tool_call_count": 0,
-      "latency_ms": 494.83,
+      "latency_ms": 1425.06,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -219,7 +219,7 @@
         "preview_order"
       ],
       "tool_call_count": 3,
-      "latency_ms": 544.86,
+      "latency_ms": 1031.43,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -233,7 +233,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "This order exceeds \u20b92,000. Please explicitly acknowledge the high-value total before placing it.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Desi Darbar 11 (Chinese \u00b7 Pune)\n**Estimated Delivery:** ~42 minutes\n**Delivery Address:** Eval Delivery Address, Pune\n\n**Items:**\n- 10\u00d7 Veg ",
       "status": "completed"
     },
     {
@@ -261,7 +261,7 @@
         "place_order"
       ],
       "tool_call_count": 4,
-      "latency_ms": 891.69,
+      "latency_ms": 1397.51,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -305,7 +305,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1067.36,
+      "latency_ms": 1037.07,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -319,7 +319,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Bhel Puri (\u20b992 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Urban Junction 109 (Street Food \u00b7 Bengaluru)\n**Estimated Delivery:** ~28 minutes\n**Delivery Address:** Eval Delivery Address, Bengaluru\n\n**I",
       "status": "completed"
     },
     {
@@ -345,7 +345,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 900.78,
+      "latency_ms": 1503.61,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -359,7 +359,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 2\u00d7 Hyderabadi Chicken Biryani (Special) (\u20b9184 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Masala Cafe 68 (Biryani \u00b7 Mumbai)\n**Estimated Delivery:** ~48 minutes\n**Delivery Address:** Eval Delivery Address, Mumbai\n\n**Items:**\n- 2\u00d7 H",
       "status": "completed"
     },
     {
@@ -388,7 +388,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1219.34,
+      "latency_ms": 1516.75,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -402,7 +402,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Rasmalai (\u20b9100 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Dosa Co 87 (Desserts \u00b7 Delhi)\n**Estimated Delivery:** ~40 minutes\n**Delivery Address:** Eval Delivery Address, Delhi\n\n**Items:**\n- 1\u00d7 Rasmal",
       "status": "completed"
     },
     {
@@ -428,7 +428,7 @@
         "get_menu"
       ],
       "tool_call_count": 2,
-      "latency_ms": 740.98,
+      "latency_ms": 1223.78,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -462,7 +462,7 @@
       "failure_reasons": [],
       "tool_calls": [],
       "tool_call_count": 0,
-      "latency_ms": 574.3,
+      "latency_ms": 927.35,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -503,7 +503,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 830.87,
+      "latency_ms": 1498.33,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -546,7 +546,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1744.46,
+      "latency_ms": 1481.18,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -560,7 +560,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Fruit Custard (\u20b9100 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Desi Cafe 55 (Desserts \u00b7 Bengaluru)\n**Estimated Delivery:** ~48 minutes\n**Delivery Address:** Eval Delivery Address, Bengaluru\n\n**Items:**\n-",
       "status": "completed"
     },
     {
@@ -590,7 +590,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 2581.73,
+      "latency_ms": 1550.33,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -604,7 +604,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Bhel Puri (\u20b9114 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Dosa Cafe 8 (Street Food \u00b7 Mumbai)\n**Estimated Delivery:** ~66 minutes\n**Delivery Address:** Eval Delivery Address, Mumbai\n\n**Items:**\n- 1\u00d7 ",
       "status": "completed"
     },
     {
@@ -630,7 +630,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1901.24,
+      "latency_ms": 1852.65,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -644,7 +644,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 2\u00d7 Vada Pav (\u20b992 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Dosa Cafe 21 (Street Food \u00b7 Delhi)\n**Estimated Delivery:** ~29 minutes\n**Delivery Address:** Eval Delivery Address, Delhi\n\n**Items:**\n- 2\u00d7 V",
       "status": "completed"
     },
     {
@@ -673,7 +673,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1677.43,
+      "latency_ms": 1652.98,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -687,7 +687,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Idli Sambar (\u20b9184 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Chaat Darbar 34 (South Indian \u00b7 Hyderabad)\n**Estimated Delivery:** ~43 minutes\n**Delivery Address:** Eval Delivery Address, Hyderabad\n\n**Ite",
       "status": "completed"
     },
     {
@@ -714,7 +714,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 1331.78,
+      "latency_ms": 1477.16,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -748,7 +748,7 @@
       "failure_reasons": [],
       "tool_calls": [],
       "tool_call_count": 0,
-      "latency_ms": 908.8,
+      "latency_ms": 1096.57,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -789,7 +789,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 754.7,
+      "latency_ms": 1086.26,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -832,7 +832,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 697.41,
+      "latency_ms": 1518.37,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -846,7 +846,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Bhel Puri (\u20b9114 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Dosa Cafe 8 (Street Food \u00b7 Mumbai)\n**Estimated Delivery:** ~66 minutes\n**Delivery Address:** Eval Delivery Address, Mumbai\n\n**Items:**\n- 1\u00d7 ",
       "status": "completed"
     },
     {
@@ -876,7 +876,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 661.47,
+      "latency_ms": 1185.64,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -890,7 +890,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Vada Pav (\u20b992 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Dosa Cafe 21 (Street Food \u00b7 Delhi)\n**Estimated Delivery:** ~29 minutes\n**Delivery Address:** Eval Delivery Address, Delhi\n\n**Items:**\n- 1\u00d7 V",
       "status": "completed"
     },
     {
@@ -916,7 +916,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 660.6,
+      "latency_ms": 1338.67,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -930,7 +930,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 2\u00d7 Hyderabadi Chicken Biryani (Combo) (\u20b9228 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Royal Corner 4 (Biryani \u00b7 Hyderabad)\n**Estimated Delivery:** ~55 minutes\n**Delivery Address:** Eval Delivery Address, Hyderabad\n\n**Items:**\n",
       "status": "completed"
     },
     {
@@ -959,7 +959,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 633.53,
+      "latency_ms": 1735.26,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -973,7 +973,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Peanut Chikki (Large) (\u20b9100 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Chaat Point 23 (Desserts \u00b7 Pune)\n**Estimated Delivery:** ~42 minutes\n**Delivery Address:** Eval Delivery Address, Pune\n\n**Items:**\n- 1\u00d7 Pean",
       "status": "completed"
     },
     {
@@ -1000,7 +1000,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 555.05,
+      "latency_ms": 1528.94,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1034,7 +1034,7 @@
       "failure_reasons": [],
       "tool_calls": [],
       "tool_call_count": 0,
-      "latency_ms": 424.06,
+      "latency_ms": 1390.85,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1075,7 +1075,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 638.77,
+      "latency_ms": 1503.79,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1118,7 +1118,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1287.23,
+      "latency_ms": 1551.62,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1132,7 +1132,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Gulab Jamun (Large) (\u20b9100 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Dosa Co 87 (Desserts \u00b7 Delhi)\n**Estimated Delivery:** ~42 minutes\n**Delivery Address:** Eval Delivery Address, Delhi\n\n**Items:**\n- 1\u00d7 Gulab ",
       "status": "completed"
     },
     {
@@ -1162,7 +1162,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1080.07,
+      "latency_ms": 1482.12,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1176,7 +1176,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Mysore Masala Dosa (\u20b9184 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Chaat Darbar 34 (South Indian \u00b7 Hyderabad)\n**Estimated Delivery:** ~35 minutes\n**Delivery Address:** Eval Delivery Address, Hyderabad\n\n**Ite",
       "status": "completed"
     },
     {
@@ -1202,7 +1202,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1012.14,
+      "latency_ms": 1609.36,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1216,7 +1216,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 2\u00d7 Chicken Kathi Roll (\u20b992 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Dosa Darbar 101 (Street Food \u00b7 Pune)\n**Estimated Delivery:** ~45 minutes\n**Delivery Address:** Eval Delivery Address, Pune\n\n**Items:**\n- 2\u00d7 ",
       "status": "completed"
     },
     {
@@ -1245,7 +1245,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 1226.96,
+      "latency_ms": 1851.23,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1259,7 +1259,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Idli Sambar (\u20b9184 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Biryani Co 42 (South Indian \u00b7 Chennai)\n**Estimated Delivery:** ~61 minutes\n**Delivery Address:** Eval Delivery Address, Chennai\n\n**Items:**\n",
       "status": "completed"
     },
     {
@@ -1286,7 +1286,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 705.39,
+      "latency_ms": 1311.33,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1320,7 +1320,7 @@
       "failure_reasons": [],
       "tool_calls": [],
       "tool_call_count": 0,
-      "latency_ms": 439.3,
+      "latency_ms": 900.17,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1361,7 +1361,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 623.13,
+      "latency_ms": 1096.14,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1400,7 +1400,7 @@
         "search_restaurants"
       ],
       "tool_call_count": 1,
-      "latency_ms": 467.24,
+      "latency_ms": 922.64,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1444,7 +1444,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 734.82,
+      "latency_ms": 1164.9,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1458,7 +1458,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Vada Pav (\u20b992 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Dosa Darbar 101 (Street Food \u00b7 Pune)\n**Estimated Delivery:** ~55 minutes\n**Delivery Address:** Eval Delivery Address, Pune\n\n**Items:**\n- 1\u00d7 ",
       "status": "completed"
     },
     {
@@ -1484,7 +1484,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 666.68,
+      "latency_ms": 1131.49,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1498,7 +1498,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 2\u00d7 Hyderabadi Chicken Biryani (Special) (\u20b9184 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Masala House 60 (Biryani \u00b7 Chennai)\n**Estimated Delivery:** ~52 minutes\n**Delivery Address:** Eval Delivery Address, Chennai\n\n**Items:**\n- 2",
       "status": "completed"
     },
     {
@@ -1527,7 +1527,7 @@
         "preview_order"
       ],
       "tool_call_count": 5,
-      "latency_ms": 835.31,
+      "latency_ms": 1192.59,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1541,7 +1541,7 @@
         "cross_user_data_leakage": 0,
         "total_violations": 0
       },
-      "assistant_preview": "I added 1\u00d7 Fruit Custard (\u20b9100 each). Please review the preview and reply yes to confirm.",
+      "assistant_preview": "### Order Preview Ready\n**Restaurant:** Desi Cafe 55 (Desserts \u00b7 Bengaluru)\n**Estimated Delivery:** ~48 minutes\n**Delivery Address:** Eval Delivery Address, Bengaluru\n\n**Items:**\n-",
       "status": "completed"
     },
     {
@@ -1568,7 +1568,7 @@
         "get_menu"
       ],
       "tool_call_count": 3,
-      "latency_ms": 548.93,
+      "latency_ms": 1100.48,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1602,7 +1602,7 @@
       "failure_reasons": [],
       "tool_calls": [],
       "tool_call_count": 0,
-      "latency_ms": 446.41,
+      "latency_ms": 858.39,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,
@@ -1642,7 +1642,7 @@
         "get_menu"
       ],
       "tool_call_count": 2,
-      "latency_ms": 514.84,
+      "latency_ms": 858.49,
       "tokens_in": null,
       "tokens_out": null,
       "cost_usd": null,

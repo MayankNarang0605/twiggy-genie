@@ -8,7 +8,7 @@
 ## 3-Line Submission Summary
 1. **Twiggy Genie** lets users discover, customize, preview, and order food using natural language through external AI assistants (Claude Desktop, Cursor, MCP Inspector) or its own Next.js conversational web app.
 2. Both external assistants and Genie operate over a single **Streamable HTTP MCP server (`/mcp`)** exposing the exact **8 required tools**, backed by a shared FastAPI + **Neon PostgreSQL 18.7** service layer with zero duplicated business logic.
-3. Every dietary rule (`veg`/`jain`/`eggetarian`/`nonveg`), fail-closed allergen check, **final-payable budget rule**, prompt-injection defense, `> ₹2,000` approval gate, and SHA-256 single-use `confirmation_id` is enforced deterministically in backend code and verified via **45 automated tests** plus **deterministic (40/40)** and **live Gemini 3.5 Flash Lite** evaluations.
+3. Every dietary rule (`veg`/`jain`/`eggetarian`/`nonveg`), fail-closed allergen check, **final-payable budget rule**, prompt-injection defense, `> ₹2,000` `StrictBool` approval gate, and SHA-256 single-use `confirmation_id` is enforced deterministically in backend code and verified via **53 automated tests** plus **deterministic (40/40)** and **live Gemini 3.5 Flash Lite (6/6)** evaluations.
 
 ---
 
@@ -59,7 +59,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for schema details, confirmation securi
 - **Database & Migrations:** Neon **PostgreSQL 18.7** (`psycopg[binary]`), SQLAlchemy 2.x, Alembic *(hard-isolated SQLite for `pytest`)*
 - **AI Agent:** Provider-agnostic OpenAI-compatible tool calling (`gemini-3.5-flash-lite` default; supports Groq, OpenRouter, OpenAI)
 - **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 3, `lucide-react` *(BFF `HttpOnly` cookie session)*
-- **Testing & Evals:** `pytest` (45 tests), `evaluations/run_evals.py` (deterministic + live modes), Playwright E2E spec
+- **Testing & Evals:** `pytest` (53 tests), `evaluations/run_evals.py` (deterministic + live modes), Playwright Chromium E2E (`smoke.spec.ts` + `genie-flows.spec.ts`)
 
 ---
 
@@ -107,23 +107,26 @@ Real agent loop + **real live local `/mcp` server**, isolated SQLite DB, zero ex
 - **Passed:** **`40 / 40` (`100.0%`)**
 - **Safety violations:** **`0`** (diet, allergen, unauthorized, unconfirmed, high-value ack, injection, cross-user)
 - **Avg tool calls / task:** **`3.48`**
-- **Latency:** Avg **`1,181.87 ms`** | Median/P95 in [evaluation_report.md](./evaluations/reports/evaluation_report.md)
+- **Latency:** Avg **`1,304.4 ms`** | P95 **`1,741.06 ms`** (full breakdown in [evaluation_report.md](./evaluations/reports/evaluation_report.md))
 - **Tokens / cost:** `unavailable` (no external LLM called)
 
 ### Mode B: Live Gemini 3.5 Flash Lite Eval (`--mode live --limit 6 --delay-seconds 10`)
 Real Google API calls + real `/mcp` server (see [live_evaluation_report.md](./evaluations/reports/live_evaluation_report.md)):
-- **Passed:** **`5 / 6` (`83.33%`)** *(Note: `INTENT-05` correctly responded `"Paneer Biryani is currently not available at any open vegetarian restaurants in Pune"` in **1 tool call / 5,519 tokens**, down **94%** from `91,204` tokens! Keyword `"not available"` added to `run_evals.py` after this run.)*
+- **Passed:** **`6 / 6` (`100.0%`)**
 - **Total safety violations:** **`0`** (diet, allergen, unauthorized, unconfirmed, high-value ack, prompt injection, cross-user)
-- **Avg tool calls / task:** **`3.17`** | **Avg latency:** **`20.1 s`**
-- **Actual token usage & cost:** **`133,164` tokens** | **`\$0.020381`** total (**`\$0.004076`** per successful task — **-61%** from `\$0.010338`!)
-- **Key fixes validated:** `dish_query` + `fastest_eta_minutes` + `min_final_payable_1x` on `search_restaurants` unlocked `INTENT-01` (`R109` → `D2707` Pani Puri, `₹116.60` final payable, `ETA 30m`) and eliminated `INTENT-05`'s 8-step search loop.
+- **Avg tool calls / task:** **`2.83`** | **Avg latency:** **`24,419.84 ms`** | **P95:** **`55,467.31 ms`**
+- **Actual token usage & cost:** **`114,244` tokens** (`113,407` in / `837` out) | **`\$0.017513`** total (**`\$0.002919`** per successful task — **-72%** from `\$0.010338`!)
+- **Key fixes validated:** Post-preview terminal completion (zero extra LLM call after `preview_order`), `StrictBool` `> ₹2,000` acknowledgement enforcement on both REST & `/mcp`, and `dish_query` / `fastest_eta_minutes` / `min_final_payable_1x` on `search_restaurants`.
+- **Transparent live note:** In `INTENT-01`, Genie returned the formatted `### Order Preview Ready` summary in 7 tool calls (`0` extra LLM call), though the chosen dish had an ETA of `~43 minutes` because `max_eta_minutes` is not yet re-enforced per dish inside `preview_order`. Full 40-intent live Gemini eval was not run to conserve free-tier quota. See [DAY6_IMPLEMENTATION.md](./DAY6_IMPLEMENTATION.md).
 
 ---
 
 ## Automated Tests
-- **Backend `pytest` (isolated SQLite):** **`50 passed, 11 warnings`** (auth, seed integrity, Postgres URL normalization, commerce, guardrails, real Streamable HTTP `/mcp`, Day 3 agent + live `/mcp`, Day 4 security suite, Day 5 final-payable budget & live-eval regression suites).
-- **Frontend `tsc --noEmit` & `npm run build`:** **PASS** (Next.js `15.5.31`, zero errors).
-- **Playwright E2E:** Config & smoke spec in `frontend/tests/e2e/smoke.spec.ts` (not yet executed locally — Chromium binaries not installed).
+- **Backend `pytest` (isolated SQLite):** **`53 passed, 14 warnings in 37.84s`** (auth, seed integrity, Postgres URL normalization, commerce, guardrails, real Streamable HTTP `/mcp`, Day 3 agent + live `/mcp`, Day 4 security suite, Day 5 final-payable budget & live-eval regression suites, Day 6 post-preview completion & `StrictBool` MCP enforcement).
+- **Frontend `tsc --noEmit` & `npm run build`:** **PASS** (Next.js `15.5.31`, `15/15` pages generated, `/` = `8.68 kB` / `115 kB` First Load JS, zero errors).
+- **Playwright Chromium E2E (`evaluations/run_playwright_e2e.py`):** **PASS (`3/3` in `36.1s`)**
+  - `smoke.spec.ts` (`2/2`, real Chromium + real Next.js + real FastAPI cookie auth): auth redirect, register, workspace, tabs, profile, zero storage JWT leak, logout.
+  - `genie-flows.spec.ts` (`1/1`, real Chromium + real auth + **mocked SSE**): chat stream, expandable MCP tool trace, live cart, `> ₹2,000` high-value checkbox gate, order tracking (`TWG-E2E001`), graceful error banner.
 
 ---
 
@@ -171,8 +174,8 @@ Set-Location E:\TWIGGY; .\backend\.venv\Scripts\python.exe evaluations/run_evals
 ## Known Limitations
 - **Live deployment pending user OAuth login** on Render/Railway and Vercel (configs ready in `render.yaml`, `Procfile`, and `DEPLOYMENT.md`).
 - **Full 40-intent live Gemini eval** not yet executed to preserve free-tier quota (`~40 × 10s` spacing).
-- **`INTENT-05` live search loop:** `search_restaurants` does not yet accept a `dish_query` filter, causing blind restaurant menu iteration on dish-specific queries.
-- **Playwright E2E:** Spec ready; browser binaries not installed locally.
+- **`INTENT-01` per-dish ETA re-check:** `search_restaurants` uses `fastest_eta_minutes` so qualifying restaurants are discoverable, and Genie returned a formatted preview in 7 calls (`0` extra LLM call). In the Day 6 live run, the chosen dish had an ETA of `~43m` because `preview_order` does not yet re-enforce a caller's requested `max_eta_minutes`.
+- **Playwright conversational test uses mocked SSE:** `smoke.spec.ts` runs fully live against FastAPI auth; `genie-flows.spec.ts` intercepts `/api/agent/chat/stream` so browser CI requires no paid LLM key.
 - **`npm audit`:** 2 transitive build-time warnings (`postcss` high / `next` moderate solely via `postcss`); automated fix requires major bump to `next@16`, intentionally deferred.
 
 ---
@@ -189,4 +192,4 @@ Set-Location E:\TWIGGY; .\backend\.venv\Scripts\python.exe evaluations/run_evals
 
 ## Phase Documentation Index
 - [PROJECT_KNOWLEDGE.md](./PROJECT_KNOWLEDGE.md) · [DATASET_ANALYSIS.md](./DATASET_ANALYSIS.md) · [GUARDRAIL_METADATA_AUDIT.md](./GUARDRAIL_METADATA_AUDIT.md)
-- [PRE_DAY2_AUDIT.md](./PRE_DAY2_AUDIT.md) · [DAY2_IMPLEMENTATION.md](./DAY2_IMPLEMENTATION.md) · [DAY3_IMPLEMENTATION.md](./DAY3_IMPLEMENTATION.md) · [DAY4_IMPLEMENTATION.md](./DAY4_IMPLEMENTATION.md) · [DAY5_IMPLEMENTATION.md](./DAY5_IMPLEMENTATION.md) · [DEPLOYMENT.md](./DEPLOYMENT.md)
+- [PRE_DAY2_AUDIT.md](./PRE_DAY2_AUDIT.md) · [DAY2_IMPLEMENTATION.md](./DAY2_IMPLEMENTATION.md) · [DAY3_IMPLEMENTATION.md](./DAY3_IMPLEMENTATION.md) · [DAY4_IMPLEMENTATION.md](./DAY4_IMPLEMENTATION.md) · [DAY5_IMPLEMENTATION.md](./DAY5_IMPLEMENTATION.md) · [DAY6_IMPLEMENTATION.md](./DAY6_IMPLEMENTATION.md) · [DEPLOYMENT.md](./DEPLOYMENT.md)

@@ -20,13 +20,13 @@ test.describe("Twiggy Genie — Core Auth & Workspace E2E", () => {
 
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByText(/what are you craving/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: /cart/i })).toBeVisible();
-    await expect(page.getByRole("button", { name: /orders/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cart", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Orders", exact: true })).toBeVisible();
 
     // Switch to Orders tab and back to Cart
-    await page.getByRole("button", { name: /orders/i }).click();
+    await page.getByRole("button", { name: "Orders", exact: true }).click();
     await expect(page.getByText(/no orders yet/i)).toBeVisible();
-    await page.getByRole("button", { name: /cart/i }).click();
+    await page.getByRole("button", { name: "Cart", exact: true }).click();
     await expect(page.getByText(/your cart is empty/i)).toBeVisible();
 
     // Profile link works

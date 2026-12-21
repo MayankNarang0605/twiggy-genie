@@ -250,7 +250,9 @@ export function GenieWorkspace({ initialUser }: Props) {
               );
             } else if (evt.type === "cart_update") {
               setCart(evt.cart);
-              setRightTab("cart");
+              if (evt.cart?.items?.length > 0) {
+                setRightTab("cart");
+              }
             } else if (evt.type === "order_preview") {
               setPendingPreview(evt.preview);
               setRightTab("cart");

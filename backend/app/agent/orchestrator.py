@@ -60,6 +60,64 @@ def _sanitize_tool_args(args: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in (args or {}).items() if k.lower() not in blocked}
 
 
+def _format_order_preview_summary(preview: Dict[str, Any]) -> str:
+    """Build a crisp, accurate user-facing preview summary directly from preview_order."""
+    rest = preview.get("restaurant") or {}
+    rest_name = rest.get("name") or "Selected restaurant"
+    rest_meta = " · ".join(str(x) for x in (rest.get("cuisine"), rest.get("city")) if x)
+    items = preview.get("items") or []
+    eta = preview.get("eta_minutes")
+    subtotal = preview.get("subtotal", "0.00")
+    delivery_fee = preview.get("delivery_fee", "0.00")
+    taxes = preview.get("taxes", "0.00")
+    final_total = preview.get("final_payable_amount") or preview.get("total_amount", "0.00")
+    delivery_label = "Free" if str(delivery_fee) in ("0", "0.0", "0.00") else f"₹{delivery_fee}"
+
+    lines = [
+        "### Order Preview Ready",
+        f"**Restaurant:** {rest_name}" + (f" ({rest_meta})" if rest_meta else ""),
+    ]
+    if eta is not None:
+        lines.append(f"**Estimated Delivery:** ~{eta} minutes")
+    if preview.get("delivery_address"):
+        lines.append(f"**Delivery Address:** {preview['delivery_address']}")
+
+    lines.append("")
+    lines.append("**Items:**")
+    for item in items:
+        qty = item.get("quantity", 1)
+        name = item.get("name") or item.get("dish_id") or "Dish"
+        line_total = item.get("line_total") or item.get("unit_price") or "0.00"
+        lines.append(f"- {qty}× {name} — ₹{line_total}")
+
+    lines.extend(
+        [
+            "",
+            f"- **Subtotal:** ₹{subtotal}",
+            f"- **Delivery Fee:** {delivery_label}",
+            f"- **GST (5%):** ₹{taxes}",
+            f"- **Final Payable Total:** ₹{final_total}",
+        ]
+    )
+
+    if preview.get("budget_warning"):
+        lines.append("")
+        lines.append(f"**Budget Note:** {preview['budget_warning']}")
+
+    lines.append("")
+    if preview.get("requires_high_value_ack"):
+        lines.append(
+            f"This order exceeds ₹2,000.00 (₹{final_total}). "
+            "Please check the high-value acknowledgement box and reply to explicitly confirm before I place this order."
+        )
+    else:
+        lines.append(
+            "No order has been placed yet. Please review the details above and reply **yes** "
+            "(or click **Confirm & Place Order**) to place this order."
+        )
+    return "\n".join(lines)
+
+
 async def run_genie_turn_stream(
     *,
     db: Session,
@@ -296,6 +354,18 @@ async def run_genie_turn_stream(
                         )
                         db.commit()
                         yield format_sse({"type": "order_preview", "preview": tool_result})
+                        llm_messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": tc.id,
+                                "name": tc.name,
+                                "content": json.dumps(tool_result, default=str),
+                            }
+                        )
+                        # Terminal user-facing milestone: return formatted preview immediately
+                        # without another LLM call and without ever auto-placing the order.
+                        final_text = _format_order_preview_summary(tool_result)
+                        break
                     elif ok and tc.name == "place_order":
                         latest_pending_preview = None
                         earlier_turn_confirmation_id = None
@@ -319,6 +389,8 @@ async def run_genie_turn_stream(
                             "content": json.dumps(tool_result, default=str),
                         }
                     )
+                if preview_called_this_turn and final_text:
+                    break
             else:
                 if not final_text:
                     final_text = (

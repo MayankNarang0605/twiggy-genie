@@ -4,6 +4,7 @@ from typing import Any, Dict, Optional
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import StrictBool
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
@@ -176,7 +177,7 @@ def preview_order() -> Dict[str, Any]:
 @mcp_server.tool()
 def place_order(
     confirmation_id: str,
-    high_value_acknowledged: bool = False,
+    high_value_acknowledged: StrictBool = False,
 ) -> Dict[str, Any]:
     """Place an order ONLY with a valid, unexpired confirmation_id from preview_order.
 

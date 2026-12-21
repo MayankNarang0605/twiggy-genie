@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 
 class AddCartItemRequest(BaseModel):
@@ -23,7 +23,7 @@ class PlaceOrderRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     confirmation_id: str = Field(..., min_length=1, max_length=128)
-    high_value_acknowledged: bool = Field(default=False)
+    high_value_acknowledged: StrictBool = Field(default=False)
 
 
 class CancelOrderRequest(BaseModel):

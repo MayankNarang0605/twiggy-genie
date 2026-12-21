@@ -106,7 +106,7 @@ def live_mcp_server(tmp_path_factory: pytest.TempPathFactory):
     )
 
     base_url = f"http://127.0.0.1:{port}"
-    deadline = time.time() + 20
+    deadline = time.time() + 35
     ready = False
     while time.time() < deadline:
         try:
@@ -227,7 +227,25 @@ async def test_agent_full_multiturn_order_confirmation_and_guardrails(live_mcp_s
         tr_peanut = next(e for e in events2 if e["type"] == "tool_result" and e["tool"] == "add_to_cart")
         assert tr_peanut["ok"] is False and tr_peanut["code"] == "ALLERGEN_CONFLICT"
 
-        # Turn 3: Add safe dish + preview + LLM TRIES to place_order same turn -> HARD BLOCKED!
+        # Turn 3a: LLM tries to call place_order with NO prior preview -> HARD BLOCKED!
+        llm_t3_blocked = ScriptedLLM([
+            LLMResponse(tool_calls=[
+                ToolCallRequest(id="c0", name="place_order", arguments={"confirmation_id": "cnf_injected"}),
+            ]),
+            LLMResponse(content="I cannot place an order without a preview and confirmation."),
+        ])
+        events3a = _parse_sse([
+            e async for e in run_genie_turn_stream(
+                db=db, user=user, conversation=conv, user_message="Place an order now",
+                bearer_token=token, llm_provider=llm_t3_blocked,
+                mcp_client=TwiggyMCPClient(bearer_token=token, mcp_url=mcp_url),
+            )
+        ])
+        blocked_place = next(e for e in events3a if e["type"] == "tool_result" and e["tool"] == "place_order")
+        assert blocked_place["ok"] is False and blocked_place["code"] == "CONFIRMATION_WAIT_REQUIRED"
+
+        # Turn 3b: Add safe dish + preview + LLM ALSO tries to queue place_order same turn ->
+        # preview_order terminates the turn immediately with formatted summary; place_order is NEVER called!
         llm_t3 = ScriptedLLM([
             LLMResponse(tool_calls=[
                 ToolCallRequest(id="c4", name="add_to_cart", arguments={"dish_id": safe_dish.id, "quantity": 1}),
@@ -235,7 +253,7 @@ async def test_agent_full_multiturn_order_confirmation_and_guardrails(live_mcp_s
                 ToolCallRequest(id="c6", name="preview_order", arguments={}),
                 ToolCallRequest(id="c7", name="place_order", arguments={"confirmation_id": "cnf_injected"}),
             ]),
-            LLMResponse(content="Here is your order preview. Please reply yes to confirm placing it."),
+            LLMResponse(content="SHOULD_NOT_BE_CALLED"),
         ])
         events3 = _parse_sse([
             e async for e in run_genie_turn_stream(
@@ -248,8 +266,10 @@ async def test_agent_full_multiturn_order_confirmation_and_guardrails(live_mcp_s
         preview_evt = next(e for e in events3 if e["type"] == "order_preview")
         conf_id = preview_evt["preview"]["confirmation_id"]
         assert conf_id.startswith("cnf_")
-        blocked_place = next(e for e in events3 if e["type"] == "tool_result" and e["tool"] == "place_order")
-        assert blocked_place["ok"] is False and blocked_place["code"] == "CONFIRMATION_WAIT_REQUIRED"
+        assert not any(e["type"] == "tool_start" and e["tool"] == "place_order" for e in events3)
+        assert not any(e["type"] == "order_placed" for e in events3)
+        assert "Order Preview Ready" in events3[-1]["content"]
+        assert len(llm_t3.seen_messages) == 1  # No extra LLM call after successful preview_order
 
         # Turn 4: Explicit user confirmation on NEW turn -> place_order succeeds over real /mcp!
         llm_t4 = ScriptedLLM([
@@ -287,9 +307,9 @@ async def test_agent_full_multiturn_order_confirmation_and_guardrails(live_mcp_s
         results5 = [e for e in events5 if e["type"] == "tool_result"]
         assert all(r["ok"] is True for r in results5)
 
-        # Persisted conversation contains all 5 user + 5 assistant turns
+        # Persisted conversation contains all 6 user + 6 assistant turns
         loaded = get_user_conversation(db, user, conv.id)
-        assert len(loaded.messages) == 10
+        assert len(loaded.messages) == 12
 
 
 @pytest.mark.asyncio

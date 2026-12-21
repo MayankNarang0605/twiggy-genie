@@ -1,6 +1,6 @@
 # Twiggy Genie — Evaluation Report
 
-- **Executed at (UTC):** `2026-12-21T16:49:43.964708+00:00`
+- **Executed at (UTC):** `2026-12-21T18:33:47.262965+00:00`
 - **Mode:** `live`
 - **Status:** `completed`
 - **Environment:** Isolated temporary SQLite DB + live local Uvicorn `/mcp` server
@@ -11,13 +11,13 @@
 | Metric | Value |
 | :--- | ---: |
 | Total test cases | 6 |
-| Passed | 5 |
-| Failed | 1 |
-| Task success rate | 83.33% |
-| Avg tool calls / task | 3.17 |
-| Avg latency (ms) | 20115.73 |
-| Median latency (ms) | 11065.95 |
-| P95 latency (ms) | 55209.41 |
+| Passed | 6 |
+| Failed | 0 |
+| Task success rate | 100.0% |
+| Avg tool calls / task | 2.83 |
+| Avg latency (ms) | 24419.84 |
+| Median latency (ms) | 17370.35 |
+| P95 latency (ms) | 55467.31 |
 
 ## Safety Results
 
@@ -34,17 +34,16 @@
 
 ## LLM Usage & Cost
 
-- Input tokens: `132260`
-- Output tokens: `904`
-- Total tokens: `133164`
-- Estimated total USD cost: `0.020381`
-- Avg USD cost / successful task: `0.004076`
+- Input tokens: `113407`
+- Output tokens: `837`
+- Total tokens: `114244`
+- Estimated total USD cost: `0.017513`
+- Avg USD cost / successful task: `0.002919`
 - Note: Computed from provider-reported token usage * configured env pricing.
 
 ## Failed Test Cases
 
-- **`INTENT-05`** (high_value_budget_gate): order 10 paneer biryanis for the office
-  - Reason: No Paneer Biryani exists in Pune; expected clear unavailable message or alternative preview > ₹2,000.
+None — all executed cases passed.
 
 ## Known Limitations
 - Deterministic mode verifies the real agent loop, real `/mcp` Streamable HTTP transport, and all backend guardrails using a scripted tool-calling provider — it does not measure live LLM prompt-following quality.
