@@ -34,10 +34,20 @@ Twiggy Genie is an AI-powered food ordering platform composed of three interconn
   - Next.js 15 + React 19 + TypeScript + Tailwind UI (`frontend/`) using **HttpOnly BFF cookie auth** (JWT never exposed to browser JS)
   - Login, Register, Profile, 3-pane Genie Workspace with streaming chat, collapsible MCP tool trace, live Cart, Order Preview (+ `> ₹2,000` ack checkbox), and Order Tracking stepper
 
-### Pending Milestones
-- [ ] **Day 4–5 (M6, G3):** `evaluations/run_evals.py` on 25+ intents, cloud deployment (Neon + Backend/MCP + Vercel), final submission
+- [x] **Day 4 — Evaluation Framework, Security Hardening & Deployment Docs:**
+  - `evaluations/run_evals.py` + `evaluations/metrics.py` supporting `--mode deterministic` (40/40 intents passing, **0** safety violations, **3.48** avg tool calls, **656 ms** avg latency against real `/mcp`) and `--mode live` (honestly reports `LLM_NOT_CONFIGURED` until `LLM_API_KEY` is added)
+  - Dedicated security test suite (`test_day4_security.py`) — total backend suite **`41/41` passing**
+  - `npm audit` findings documented (2 transitive Next.js 15 / PostCSS build-time warnings; no breaking major bump)
+  - Playwright E2E config/smoke spec added (`frontend/playwright.config.ts`)
+  - Full production guide in [DEPLOYMENT.md](./DEPLOYMENT.md)
 
-See [DAY2_IMPLEMENTATION.md](./DAY2_IMPLEMENTATION.md) for the Day 2 Commerce API / MCP Inspector guide and [DAY3_IMPLEMENTATION.md](./DAY3_IMPLEMENTATION.md) for the Genie Agent & Next.js frontend guide.
+### Pending Milestones (Day 5 — Final Delivery)
+- [ ] Add `LLM_API_KEY` in `backend/.env` & run `--mode live` evals for real provider token/cost metrics
+- [ ] Deploy backend + `/mcp` (Render/Railway) and frontend (Vercel), verify live link in incognito window
+- [ ] Install Playwright locally if running browser E2E (`npm install -D @playwright/test`)
+- [ ] Final AI usage log + 3-line submission summary before **Dec 26, 2026, 11:59 PM IST**
+
+See [DAY2_IMPLEMENTATION.md](./DAY2_IMPLEMENTATION.md), [DAY3_IMPLEMENTATION.md](./DAY3_IMPLEMENTATION.md), [DAY4_IMPLEMENTATION.md](./DAY4_IMPLEMENTATION.md), and [DEPLOYMENT.md](./DEPLOYMENT.md) for full details.
 
 ---
 

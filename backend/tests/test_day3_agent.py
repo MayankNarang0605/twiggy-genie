@@ -101,8 +101,8 @@ def live_mcp_server(tmp_path_factory: pytest.TempPathFactory):
             "warning",
         ],
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
 
     base_url = f"http://127.0.0.1:{port}"

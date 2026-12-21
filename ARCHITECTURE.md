@@ -1,7 +1,7 @@
 # Architecture — Twiggy Genie
 
 > **India AI Open 2026 | Round 2: Build | AI Engineer Track**
-> Current state: **Day 3 Complete** (Commerce API, `/mcp` Streamable HTTP Server, Genie AI Agent via official MCP client, and Next.js Web App with HttpOnly BFF auth).
+> Current state: **Day 4 Complete** (Commerce API, `/mcp`, Genie Agent, Next.js BFF Web App, 40-intent Eval Runner, 41/41 Backend & Security Tests, Deployment Guide).
 
 ---
 
