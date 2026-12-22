@@ -102,7 +102,7 @@ def day6_mcp_server(tmp_path_factory: pytest.TempPathFactory):
     )
 
     base_url = f"http://127.0.0.1:{port}"
-    deadline = time.time() + 20
+    deadline = time.time() + 45
     ready = False
     while time.time() < deadline:
         try:

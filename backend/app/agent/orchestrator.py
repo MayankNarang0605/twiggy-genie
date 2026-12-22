@@ -82,6 +82,48 @@ def _extract_search_hints(text: str) -> tuple[Optional[int], Optional[int]]:
     return max_final, min_spice
 
 
+_DISCOVERY_RE = re.compile(
+    r"\b(?:suggest|show(?:\s+me)?|list|what(?:'s|\s+is|\s+are)?\s+available|what\s+.*?\bdishes\b|browse|options|recommend|explore|tell\s+me\s+about|which\s+restaurants)\b",
+    re.IGNORECASE,
+)
+_TRANSACTIONAL_RE = re.compile(
+    r"\b(?:order|get\s+me|get\s+it\s+for\s+me|buy|place|checkout|deliver|send\s+me|add\s+to\s+cart|for\s+two|for\s+\d+|i\s+want\s+to\s+order|make\s+it)\b",
+    re.IGNORECASE,
+)
+_AMBIGUOUS_ONLY_RE = re.compile(
+    r"^(?:something\s+(?:nice|good|tasty|yummy)|anything|surprise\s+me|hi|hello|hey|help)[.!?]*$",
+    re.IGNORECASE,
+)
+
+
+def classify_user_intent(
+    text: str,
+    *,
+    has_pending_preview: bool = False,
+    has_history: bool = False,
+) -> str:
+    """Classify turn intent into 'discovery', 'transactional', or 'ambiguous' using full phrasing."""
+    cleaned = " ".join((text or "").strip().split())
+    if not cleaned:
+        return "ambiguous"
+    if _AMBIGUOUS_ONLY_RE.match(cleaned):
+        return "ambiguous"
+    if has_pending_preview:
+        return "transactional"
+
+    has_transactional = bool(_TRANSACTIONAL_RE.search(cleaned))
+    has_discovery = bool(_DISCOVERY_RE.search(cleaned))
+
+    # Explicit transactional phrasing ("I'd like to have X. Get it for me", "Get me X", "Order X") wins
+    if has_transactional:
+        return "transactional"
+    if has_discovery:
+        return "discovery"
+    if not has_history and len(cleaned.split()) <= 2:
+        return "ambiguous"
+    return "transactional"
+
+
 def _canonical_tool_dedup_key(tool_name: str, args: Dict[str, Any]) -> str:
     """Normalize equivalent tool calls (whitespace/case/None/offset=0) so repeats are skipped."""
     norm: Dict[str, Any] = {}
@@ -223,6 +265,11 @@ async def run_genie_turn_stream(
     db.commit()
     db.refresh(conversation)
 
+    turn_intent = classify_user_intent(
+        user_message,
+        has_pending_preview=latest_pending_preview is not None,
+        has_history=len(conversation.messages or []) > 0,
+    )
     llm_messages: List[Dict[str, Any]] = [
         {
             "role": "system",
@@ -230,6 +277,7 @@ async def run_genie_turn_stream(
                 user,
                 pending_preview=latest_pending_preview,
                 max_eta_minutes=active_max_eta,
+                turn_intent=turn_intent,
             ),
         }
     ]

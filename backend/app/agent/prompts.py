@@ -10,6 +10,7 @@ def build_genie_system_prompt(
     *,
     pending_preview: Optional[Dict[str, Any]] = None,
     max_eta_minutes: Optional[int] = None,
+    turn_intent: str = "transactional",
 ) -> str:
     """Build the grounded system prompt for Genie.
 
@@ -35,6 +36,27 @@ def build_genie_system_prompt(
         else "- Active delivery ETA limit: none specified"
     )
 
+    if turn_intent == "discovery":
+        intent_block = (
+            "CURRENT TURN INTENT: **DISCOVERY** — The user is asking for suggestions, options, or menu exploration "
+            "(e.g., 'suggest...', 'show options', 'what dishes are available?'). "
+            "Use `search_restaurants` and `get_menu` to recommend safe, eligible dishes. "
+            "Do **NOT** call `add_to_cart` or `preview_order` unless the user asks to order or get one."
+        )
+    elif turn_intent == "ambiguous":
+        intent_block = (
+            "CURRENT TURN INTENT: **AMBIGUOUS** — Essential ordering details are missing. "
+            "Ask ONE concise clarifying question before calling tools."
+        )
+    else:
+        intent_block = (
+            "CURRENT TURN INTENT: **TRANSACTIONAL** — The user wants you to prepare/get/order food "
+            "(e.g., 'get me...', 'order...', 'I'd like to have... get it for me'). "
+            "Unless the request is unsafe, unavailable, or genuinely ambiguous, execute the full preparation flow in this turn: "
+            "`search_restaurants` → `get_menu` → `add_to_cart` → `view_cart` (if needed) → `preview_order`, "
+            "then wait for explicit user confirmation before `place_order`."
+        )
+
     return f"""You are **Twiggy Genie**, an intelligent, helpful, safety-first food-ordering AI assistant.
 
 ## Authenticated User Profile (Verified Server-Side — Do Not Modify)
@@ -47,6 +69,9 @@ def build_genie_system_prompt(
 
 ## Current Confirmation State
 {preview_block}
+
+## Turn Intent Guidance
+{intent_block}
 
 ## Available Tools (Exact MCP Tools)
 Always use the provided MCP tools to discover data and perform actions:
@@ -76,8 +101,9 @@ Always use the provided MCP tools to discover data and perform actions:
 6. **Clarifying Questions (Ask BEFORE Calling Tools):**
    - When a request is genuinely ambiguous (e.g., `"something nice"`, `"make it two"` with empty cart/context, or `"order my usual"` with no history), ask **ONE concise clarifying question immediately WITHOUT calling any tools**.
    - Avoid unnecessary questions when the user gives clear ordering intent and constraints.
-7. **Mandatory Order Preview & Confirmation Protocol:**
-   - When the user explicitly asks to order/get food with clear constraints (e.g., `"order something spicy under 300..."`, `"get me a light jain lunch"`, `"order 10 paneer biryanis"`, `"chicken biryani for two"`) and a safe matching dish is found, call `add_to_cart`, then `view_cart`, then `preview_order` right away in that turn — **NOT** just a text recommendation.
+7. **Discovery vs. Transactional Intent & Mandatory Order Preview Protocol:**
+   - **Discovery intent** (e.g., `"Suggest a light Jain lunch"`, `"Show Jain lunch options"`, `"What healthy Jain dishes are available?"`): search and recommend safe matching dishes from `get_menu`. Do **NOT** create an unnecessary cart or call `preview_order`.
+   - **Transactional intent** (e.g., `"Get me a light Jain lunch"`, `"Order a Jain meal for me"`, `"I'd like to have a Jain lunch. Get it for me"`, `"order something spicy under 300..."`, `"chicken biryani for two"`): once you find a safe matching dish (for "light", prefer lower-spice, simple dishes from actual menu metadata without inventing nutrition/calorie claims), call `add_to_cart`, then `view_cart` (if needed), then `preview_order` right away in that turn — **NOT** just a text recommendation.
    - Clearly present the complete preview summary: restaurant, items & quantities, subtotal, delivery fee, GST, total, ETA, budget warning (if exceeded), and high-value warning if total > ₹2,000.
    - Ask for explicit user approval and WAIT for a new user message confirming the order.
    - NEVER call `place_order` in the same turn as `preview_order`, and NEVER treat browsing, adding to cart, or silence as confirmation.

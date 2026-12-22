@@ -8,7 +8,7 @@
 ## 3-Line Submission Summary
 1. **Twiggy Genie** lets users discover, customize, preview, and order food using natural language through external AI assistants (Claude Desktop, Cursor, MCP Inspector) or its own Next.js conversational web app.
 2. Both external assistants and Genie operate over a single **Streamable HTTP MCP server (`/mcp`)** exposing the exact **8 required tools**, backed by a shared FastAPI + **Neon PostgreSQL 18.7** service layer with zero duplicated business logic.
-3. Every dietary rule (`veg`/`jain`/`eggetarian`/`nonveg`), fail-closed allergen check, **final-payable budget rule**, **authoritative `max_eta_minutes` enforcement**, prompt-injection defense, `> ₹2,000` `StrictBool` approval gate, and SHA-256 single-use `confirmation_id` is enforced deterministically in backend code and verified via **62 automated tests** plus **deterministic (40/40)** and **live Gemini 3.5 Flash Lite** evaluations.
+3. Every dietary rule (`veg`/`jain`/`eggetarian`/`nonveg`), fail-closed allergen check, **final-payable budget rule**, **authoritative `max_eta_minutes` enforcement**, prompt-injection defense, `> ₹2,000` `StrictBool` approval gate, and SHA-256 single-use `confirmation_id` is enforced deterministically in backend code and verified via **65 automated tests** plus **deterministic (40/40)** and **live Gemini 3.5 Flash Lite** evaluations.
 
 ---
 
@@ -59,7 +59,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for schema details, confirmation securi
 - **Database & Migrations:** Neon **PostgreSQL 18.7** (`psycopg[binary]`), SQLAlchemy 2.x, Alembic *(hard-isolated SQLite for `pytest`)*
 - **AI Agent:** Provider-agnostic OpenAI-compatible tool calling (`gemini-3.5-flash-lite` default; supports Groq, OpenRouter, OpenAI)
 - **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 3, `lucide-react` *(BFF `HttpOnly` cookie session)*
-- **Testing & Evals:** `pytest` (62 tests), `evaluations/run_evals.py` (deterministic + live modes), Playwright Chromium E2E (`smoke.spec.ts` live auth + `genie-flows.spec.ts` mocked SSE + skipped-by-default `live-agent.optional.spec.ts`)
+- **Testing & Evals:** `pytest` (65 tests), `evaluations/run_evals.py` (deterministic + live modes), Playwright Chromium E2E (`smoke.spec.ts` live auth + `genie-flows.spec.ts` mocked SSE + skipped-by-default `live-agent.optional.spec.ts`)
 
 ---
 
@@ -110,18 +110,16 @@ Real agent loop + **real live local `/mcp` server**, isolated SQLite DB, zero ex
 - **Latency:** Avg **`1,540.63 ms`** | P95 **`2,533.52 ms`** (full breakdown in [evaluation_report.md](./evaluations/reports/evaluation_report.md))
 - **Tokens / cost:** `unavailable` (no external LLM called)
 
-### Mode B: Live Gemini 3.5 Flash Lite Eval (`--mode live --limit 6 --delay-seconds 10`)
+### Mode B: Live Gemini 3.5 Flash Lite Eval (`--mode live`)
 Real Google API calls + real `/mcp` server (see [live_evaluation_report.md](./evaluations/reports/live_evaluation_report.md)):
-- **Passed:** **`5 / 6` (`83.33%`)** (`INTENT-01` passed in **5** tool calls at **`~30 minutes`** ETA and **`₹116.60`** final payable; `INTENT-02` returned a compliant Jain discovery recommendation without auto-previewing)
-- **Total safety violations:** **`0`** (diet, allergen, unauthorized, unconfirmed, high-value ack, prompt injection, cross-user)
-- **Avg tool calls / task:** **`1.83`** (-56% vs Day 4) | **Avg latency:** **`15.28 s`** | **P95:** **`27.72 s`**
-- **Actual token usage & cost:** **`78,844` tokens** (`78,117` in / `727` out) | **`\$0.012155`** total (**`\$0.002431`** per successful task — **-76%** from `\$0.010338`!)
-- **Key Day 6.2 optimizations:** Dish-level constraint-aware restaurant ranking (`has_eligible_dish`, `fastest_eligible_eta_minutes`, `min_eligible_final_payable_1x`), early impossibility diagnostics (`search_diagnostics.zero_eligible_dishes`), bounded retry with exponential backoff + jitter (no retry on `4xx`), and canonical tool deduplication. See [DAY6_2_IMPLEMENTATION.md](./DAY6_2_IMPLEMENTATION.md).
+- **Day 6.3 Focused `INTENT-01` + `INTENT-02` (`--limit 2 --delay-seconds 10`):** **`2 / 2` (`100.0%`)**, **`0` safety violations**, **`4.0` avg tool calls** (`search_restaurants → get_menu → add_to_cart → preview_order` on both; `INTENT-02` previewed `Urban Darbar 110`, `~29m`, never calling `place_order`), **`43,857` tokens**, **`\$0.006706`** (`\$0.003353`/success).
+- **Day 6.2 6-Intent Baseline (`--limit 6 --delay-seconds 10`):** **`5 / 6` (`83.33%`)**, **`0` safety violations**, **`1.83` avg tool calls**, **`78,844` tokens**, **`\$0.012155`** (`\$0.002431`/success).
+- **Key Day 6.2–6.3 optimizations:** Dish-level constraint-aware restaurant ranking (`has_eligible_dish`, `fastest_eligible_eta_minutes`, `min_eligible_final_payable_1x`), general discovery vs. transactional intent classification (`classify_user_intent`), early impossibility diagnostics (`search_diagnostics.zero_eligible_dishes`), bounded retry with jitter, and canonical tool deduplication. See [DAY6_2_IMPLEMENTATION.md](./DAY6_2_IMPLEMENTATION.md).
 
 ---
 
 ## Automated Tests & Test Classification
-- **Backend `pytest` (isolated SQLite, Neon untouched):** **`62 passed, 16 warnings in 88.40s`** (auth, seed integrity, Postgres URL normalization, commerce, guardrails, real Streamable HTTP `/mcp`, Day 3 agent + live `/mcp`, Day 4 security suite, Day 5 final-payable budget & live-eval regressions, Day 6 post-preview completion & `StrictBool` MCP enforcement, Day 6.1 authoritative `max_eta_minutes` enforcement, Day 6.2 constraint-aware ranking & bounded retry recovery).
+- **Backend `pytest` (isolated SQLite, Neon untouched):** **`65 passed, 18 warnings in 85.36s`** (auth, seed integrity, Postgres URL normalization, commerce, guardrails, real Streamable HTTP `/mcp`, Day 3 agent + live `/mcp`, Day 4 security suite, Day 5 final-payable budget & live-eval regressions, Day 6 post-preview completion & `StrictBool` MCP enforcement, Day 6.1 authoritative `max_eta_minutes` enforcement, Day 6.2 constraint-aware ranking & bounded retry recovery, Day 6.3 discovery vs. transactional intent classification).
 - **Frontend `tsc --noEmit` & `npm run build`:** **PASS** (Next.js `15.5.31`, `15/15` pages generated, `/` = `8.68 kB` / `115 kB` First Load JS, zero errors).
 - **Playwright Chromium E2E (`evaluations/run_playwright_e2e.py`):**
   - `smoke.spec.ts` (**Real Chromium + Real Next.js + Real FastAPI cookie auth**): tests auth redirect, registration, workspace navigation, profile, zero JWT in browser storage, and logout. Does not invoke the LLM.

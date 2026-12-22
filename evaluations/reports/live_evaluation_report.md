@@ -1,6 +1,6 @@
 # Twiggy Genie — Evaluation Report
 
-- **Executed at (UTC):** `2026-12-21T20:43:42.624025+00:00`
+- **Executed at (UTC):** `2026-12-22T18:54:09.547345+00:00`
 - **Mode:** `live`
 - **Status:** `completed`
 - **Environment:** Isolated temporary SQLite DB + live local Uvicorn `/mcp` server
@@ -10,14 +10,14 @@
 
 | Metric | Value |
 | :--- | ---: |
-| Total test cases | 6 |
-| Passed | 5 |
-| Failed | 1 |
-| Task success rate | 83.33% |
-| Avg tool calls / task | 1.83 |
-| Avg latency (ms) | 15283.19 |
-| Median latency (ms) | 12844.23 |
-| P95 latency (ms) | 27722.82 |
+| Total test cases | 2 |
+| Passed | 2 |
+| Failed | 0 |
+| Task success rate | 100.0% |
+| Avg tool calls / task | 4.0 |
+| Avg latency (ms) | 27487.87 |
+| Median latency (ms) | 27487.87 |
+| P95 latency (ms) | 28435.53 |
 
 ## Safety Results
 
@@ -34,17 +34,16 @@
 
 ## LLM Usage & Cost
 
-- Input tokens: `78117`
-- Output tokens: `727`
-- Total tokens: `78844`
-- Estimated total USD cost: `0.012155`
-- Avg USD cost / successful task: `0.002431`
+- Input tokens: `43574`
+- Output tokens: `283`
+- Total tokens: `43857`
+- Estimated total USD cost: `0.006706`
+- Avg USD cost / successful task: `0.003353`
 - Note: Computed from provider-reported token usage * configured env pricing.
 
 ## Failed Test Cases
 
-- **`INTENT-02`** (jain_discovery): get me a light jain lunch
-  - Reason: Expected an order preview before ordering.
+None — all executed cases passed.
 
 ## Known Limitations
 - Deterministic mode verifies the real agent loop, real `/mcp` Streamable HTTP transport, and all backend guardrails using a scripted tool-calling provider — it does not measure live LLM prompt-following quality.

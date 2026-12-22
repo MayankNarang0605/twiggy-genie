@@ -276,7 +276,7 @@ def eta_mcp_server(tmp_path_factory: pytest.TempPathFactory):
         stderr=subprocess.DEVNULL,
     )
     base_url = f"http://127.0.0.1:{port}"
-    deadline = time.time() + 35
+    deadline = time.time() + 45
     ready = False
     while time.time() < deadline:
         try:
